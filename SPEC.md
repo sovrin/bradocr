@@ -2,62 +2,75 @@
 
 ## Concept & Vision
 
-Personal brag doc website for **Oleg Kamlowski**. Each markdown file in `brags/` represents one period (e.g. `2026-02.md`). The interface is a light-mode editorial reading experience — professional, typographic, minimal.
+Personal brag doc website for **Oleg Kamlowski**. Each markdown file in `brags/` represents one period (e.g. `2026-02.md`). The interface is a dark, terminal-inspired reading experience — one month shown at a time, a sidebar switching between months.
+
+Design source: Claude Design project `b3dca574-c7c1-482e-944a-1161284a91aa` (`design_handoff_brag_doc/`). High fidelity — colors, typography, spacing and the accent reveal are intentional.
 
 ## Design Language
 
-**Aesthetic Direction**: Light editorial — premium internal document meets print magazine. Clean, confident, serif-driven.
+**Aesthetic Direction**: Dark editorial terminal — monospace headings and labels, sans body copy, a single warm accent.
 
 **Color Palette**:
 
-- Background: `#fafaf9`
-- Background secondary: `#f5f5f4`
-- Accent: `#c2410c` (burnt orange — highlight, borders, indicators)
-- Accent light: `rgba(194, 65, 12, 0.07)`
-- Text primary: `#1c1917`
-- Text secondary: `#57534e`
-- Text muted: `#a8a29e`
-- Border: `#e7e5e4`
-- Border strong: `#d6d3d1`
+- Background: `#0b0b0a`
+- Text: `#e8e6e1` (base), `#f3f1ec` (headings/emphasis), `#d9d7d1` (bullets)
+- Muted text: `#c9c6bf` (section titles, evidence links), `#9c9a93` (sub-bullets, subtitle), `#a9a6a0` (inactive entry), `#6f6c64` (labels)
+- Neutral (pre-reveal accent, sub-bullet marker): `#5f5c54`
+- Accent: `oklch(75% 0.16 var(--accent-hue))`, hue default `75` (warm amber), overridable via `ACCENT_HUE`
+- Inline code: `#e7d9b8` on `rgba(255,255,255,0.07)`; inside sub-bullets `#c9bd9c` on `rgba(255,255,255,0.06)`
+- Borders/dividers: `rgba(255,255,255,0.08)`
+- Hover: `rgba(255,255,255,0.06)`; active entry: `rgba(255,255,255,0.05)`
+- Selection: `#3a2f1a` on `#fff`
 
 **Typography**:
 
-- Display/Body: `Newsreader` (serif, italic weight used for period headlines and section titles)
-- UI: `Instrument Sans` (labels, buttons, section title labels in list view)
-- Mono: `DM Mono` (eyebrow, section numbers, period metadata, dates)
+- Mono: `IBM Plex Mono` — name, month heading, sidebar, section numbers and titles, code, evidence links, badges (400/500/600/700)
+- Sans: `IBM Plex Sans` — body copy (400/500/600)
+- Loaded from Google Fonts
 
 **Spatial System**:
 
-- Max content width: 720px
-- Container padding: 72px 40px 160px (desktop)
-- Entry padding: 48px 0
-- Section padding: 40px 0
+- Masthead padding: `36px 56px 28px`, avatar 64×64 circle, `gap: 20px`
+- Sidebar: `230px` fixed, padding `32px 20px`, right border
+- Main: `padding: 44px 56px`, own scroll container
+- Section gap `44px`, item gap `11px`, bullet text `15.5px`
+- Compact density (≤1100px): `28px 40px` padding, `26px` / `6px` gaps, `14px` bullets
 
 **Motion**:
 
-- Page load: header staggered reveal (opacity + translateY, 800ms cubic-bezier)
-- Divider: reveal at 200ms delay
-- Entries: staggered by 60ms per item
-- Hover: left accent bar fades in via `::before` pseudo-element
+- **Accent reveal**: every accent-carrying element (entry caret, section numbers, bullet markers, `CURRENT` badge, evidence arrows, inline links) starts at the neutral `#5f5c54` and transitions to the accent over `900ms ease`, triggered `250ms` after mount by `body.themed`. Implemented with a single `--theme` custom property — no per-element JS.
+- No other animation; hover states are `0.15s`.
+- `prefers-reduced-motion` collapses all transitions.
 
 ## Layout & Structure
 
-**Two views (hash-based routing)**:
+Single page, one month at a time.
 
-1. **Index view** (`#` empty): All periods listed, full content per entry
-2. **Detail view** (`#{filename}`, e.g. `#2026-02`): Single period, sections stacked
+**Masthead** (full width, bottom border):
 
-**Header** (static, always visible):
+- Circular avatar from `AVATAR_URL`; falls back to a mono monogram of the author's initials in the accent color
+- Name in mono 30px/600
+- Subtitle: role + period range, e.g. `Senior Software Developer · Jan – Jul 2026` (year collapses on the left side when both ends share it)
 
-- Eyebrow: `BRAG DOC` (mono, uppercase, accent color)
-- Name: `Oleg Kamlowski` (large display serif, hero element)
-- Meta: dynamic — period count in index view; period + role + back button in detail view
-- Header has `border-top: 3px solid var(--accent)` on `body` (editorial top rule)
+**Sidebar** (`ENTRIES`):
+
+- One row per period, newest first, labelled `Feb 2026`
+- Active row: `rgba(255,255,255,0.05)` background, `›` caret in accent, label `#f3f1ec`/600
+- Rows are anchors (`href="#2026-02"`) — keyboard focusable, middle-clickable
+- Active row is scrolled into view (matters for the mobile strip)
+- Version tag pinned to the sidebar foot
+
+**Main content**:
+
+- Month heading (mono 22px) + `CURRENT` pill for the newest period only
+- One block per section: two-digit number in accent mono, uppercase mono title, hairline rule
+- Bullet items: `▸` accent marker, 15.5px sans; sub-bullets indented with a `·` marker in `#5f5c54`, 13.5px, muted
+- The Evidence section renders as a column of `→` links in mono instead of bullets
 
 **Responsive**:
 
-- Desktop: centered column, left accent bar on entries
-- Mobile (≤480px): full-width, reduced padding, accent bar hidden, section numbers stack above titles
+- ≤1100px: compact density
+- ≤768px: sidebar becomes a sticky horizontally-scrolling entry strip above the content; document scrolls normally instead of the main pane
 
 ## Markdown Format
 
@@ -72,6 +85,7 @@ One file per period in `brags/`, named `YYYY-MM.md`:
 ## 1. Key Wins
 
 - Led the redesign of the main dashboard...
+    - Sub-point, indented four spaces
 
 ## 2. Technical Impact
 
@@ -89,45 +103,55 @@ One file per period in `brags/`, named `YYYY-MM.md`:
 
 - Completed advanced TypeScript...
 
-## 6. Evidence (optional)
+## 6. Evidence
 
-Links to PRs, documents, metrics...
+[Category API PR](https://github.com/org/repo/pull/112)
+[Header API PR](https://github.com/org/repo/pull/197)
 ```
 
-**Parsing Rules** (`src/brags.ts`):
+**Parsing** — full CommonMark via `markdown-it` (`src/markdown.ts`), plus the tables and strikethrough of its default preset and `linkify` for bare URLs. Anything valid markdown works in a section body: headings, ordered and loose lists, arbitrary nesting, blockquotes, fenced code, tables, rules, images, reference links, entities.
 
-- Name falls back to `'Oleg Kamlowski'` (regex `# Brag Doc — (.+)` optional)
+Document structure (`src/brags.ts`):
+
+- Name comes from `AUTHOR_NAME`
 - `**Role:** Value` → role metadata
 - `**Period:** Value` → period metadata (e.g. `2026-02`)
-- `## N. Section Name` → section with number + title
-- `- item` → `<ul class="brag-list"><li>` with accent dash indicator
-- `[text](url)` → `<a class="brag-link">` styled anchor
+- Every level-2 heading starts a section; the body is everything up to the next one, sliced by line from the source and rendered as markdown in its own right
+- `## 3. Title` → number `3`, title `Title`. An unnumbered `## Title` falls back to its position.
+- A section whose content is nothing but links (detected on the token stream, so labels keep their own inline markup) becomes `type: 'links'` and renders as the evidence arrow column. Everything else is `type: 'items'`.
 - Files sorted descending by period string
+
+Rendering (`src/markdown.ts`):
+
+- `html: false` — raw HTML in a brag doc is escaped, never passed through, so a doc cannot inject markup
+- Class hooks on the token renderer: `brag-list` (ul), `brag-ol` (ol), `brag-code` (inline code), `brag-quote`, `brag-table`, `brag-rule`, `brag-image`, `brag-link`
+- `http(s)` links get `target="_blank" rel="noopener noreferrer"`; other schemes are left alone, and markdown-it's own link validation drops unsafe ones
+- Fenced code keeps markdown-it's `language-*` class on the inner `<code>`
 
 ## Features & Interactions
 
-**Index view**:
+- Hash routing per period (`#2026-02`); no hash → newest period
+- Section content is fetched per period from `/api/docs/:filename` and cached in memory, so switching months hits the network once
+- `ArrowUp` / `ArrowDown` step through periods
+- Page title tracks the period (`"February 2026 — Oleg Kamlowski"`)
+- Skeleton shimmer while a period loads; empty state when `brags/` has no files
 
-- Period formatted as `"February 2026"` (via `formatPeriod()` in `app.js`)
-- Period shown as large italic display type; role in muted UI font beside it
-- Section titles shown as tiny uppercase labels above content
-- Left accent bar (`::before`) fades in on entry hover
-- Period color shifts to accent on hover
-- Click entry → navigates to detail view via hash
+## Configuration
 
-**Detail view**:
+Environment (`src/config.ts`, validated with zod):
 
-- Section number (`01`, `02`…) in accent mono, section title in italic serif
-- Section content indented 38px (aligned past the number)
-- Back button → returns to index
-
-**Page title**: Updates on navigation (`"Oleg Kamlowski — Brag Doc"` / `"February 2026 — Oleg Kamlowski"`)
+- `AUTHOR_NAME` — required
+- `PORT` — default `3000`
+- `BRAGS_FOLDER` — default `./brags`
+- `AVATAR_URL` — optional; masthead avatar, e.g. `https://github.com/<user>.png`
+- `ACCENT_HUE` — optional `0`–`360`, default `75`
 
 ## API
 
-- `GET /api/docs` — list of `DocMeta[]` (filename, name, role, period)
-- `GET /api/docs/full` — list of full `BragDoc[]` with sections (used by frontend)
-- `GET /api/docs/:filename` — single `BragDoc` by filename
+- `GET /api/config` — `{ name, avatar, accentHue, version }`
+- `GET /api/docs` — list of `DocMeta[]` (filename, name, role, period, sectionCount, itemCount) — used by the sidebar and masthead
+- `GET /api/docs/:filename` — single `BragDoc` by filename — used by the main pane
+- `GET /api/docs/full` — list of full `BragDoc[]` with sections (unused by frontend)
 - `GET /api/doc` — latest doc only (legacy)
 
 ```json
@@ -141,6 +165,7 @@ Links to PRs, documents, metrics...
         {
             "number": 1,
             "title": "Key Wins",
+            "type": "items",
             "content": "<ul class=\"brag-list\">...</ul>"
         }
     ]
@@ -149,18 +174,24 @@ Links to PRs, documents, metrics...
 
 ## Technical Approach
 
-**Stack**: Node.js + Express + TypeScript, served via `tsx`
+**Stack**: Node.js + Express + TypeScript, served via `tsx`. `markdown-it` for markdown. No frontend framework or build step — the page is a static shell driven by one class.
 
 **File Structure**:
 
 ```
 src/
-├── brags.ts      # MD parsing, file loading
+├── brags.ts      # document structure, file loading
+├── markdown.ts   # markdown-it instance, class hooks, evidence detection
+├── config.ts     # env schema
+├── const.ts      # filename + section-number regexes
 ├── server.ts     # Express server (port 3000)
 public/
-├── index.html    # Static shell — eyebrow + author name hardcoded
-├── style.css     # All styles
-├── app.js        # Bragdoc class — routing, render, formatPeriod
+├── index.html    # Static shell — masthead, sidebar, main
+├── style.css     # All styles, design tokens as custom properties
+├── app.js        # Bragdoc class — routing, render, formatting
+templates/
+├── sign_in.html  # oauth2-proxy sign-in page
+├── error.html    # oauth2-proxy error page
 brags/
 └── YYYY-MM.md    # One file per period
 ```

@@ -1,29 +1,56 @@
+const THEME_REVEAL_DELAY = 250;
+
+const esc = (value) =>
+    String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+
+const monogram = (name) =>
+    String(name ?? '')
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((part) => part[0].toUpperCase())
+        .join('');
+
 class Bragdoc {
     constructor() {
         this.docs = [];
+        this.cache = new Map();
         this.currentDoc = null;
         this.authorName = '';
-        this.page = 1;
-        this.perPage = 10;
     }
 
     async init() {
         await Promise.all([this.loadDocs(), this.loadConfig()]);
-        this.handleRoute();
+        this.renderMasthead();
+        this.renderSidebar();
+        await this.handleRoute();
         window.addEventListener('hashchange', () => this.handleRoute());
+        document.addEventListener('keydown', (e) => this.handleKey(e));
+        setTimeout(
+            () => document.body.classList.add('themed'),
+            THEME_REVEAL_DELAY,
+        );
     }
 
     async loadConfig() {
         try {
             const res = await fetch('/api/config');
-            if (res.ok) {
-                const config = await res.json();
-                this.authorName = config.name;
-                const el = document.getElementById('author-name');
-                if (el) el.textContent = this.authorName;
-                const footer = document.getElementById('site-footer');
-                if (footer && config.version) footer.innerHTML = `<span class="footer-version">v${config.version}</span>`;
+            if (!res.ok) return;
+            const config = await res.json();
+            this.authorName = config.name ?? '';
+            this.avatar = config.avatar ?? '';
+            if (config.accentHue !== undefined) {
+                document.documentElement.style.setProperty(
+                    '--accent-hue',
+                    config.accentHue,
+                );
             }
+            const foot = document.getElementById('sidebar-foot');
+            if (foot && config.version) foot.textContent = `v${config.version}`;
         } catch (err) {
             console.error('Failed to load config:', err);
         }
@@ -31,189 +58,201 @@ class Bragdoc {
 
     async loadDocs() {
         try {
-            const res = await fetch('/api/docs/full');
-            if (res.ok) {
-                this.docs = await res.json();
-            }
+            const res = await fetch('/api/docs');
+            if (res.ok) this.docs = await res.json();
         } catch (err) {
             console.error('Failed to load docs:', err);
         }
     }
 
-    async loadDoc(filename) {
-        const doc = this.docs.find((d) => d.filename === filename);
-        if (doc) {
-            this.currentDoc = doc;
-            this.renderDoc();
-            window.location.hash = filename.replace('.md', '');
+    async fetchDoc(filename) {
+        if (this.cache.has(filename)) return this.cache.get(filename);
+        try {
+            const res = await fetch(
+                `/api/docs/${encodeURIComponent(filename)}`,
+            );
+            if (!res.ok) return null;
+            const doc = await res.json();
+            this.cache.set(filename, doc);
+            return doc;
+        } catch (err) {
+            console.error('Failed to load doc:', err);
+            return null;
         }
     }
 
-    handleRoute() {
-        const hash = window.location.hash.slice(1);
-        if (hash) {
-            const filename = hash.endsWith('.md') ? hash : `${hash}.md`;
-            const doc = this.docs.find((d) => d.filename === filename);
-            if (doc) {
-                this.loadDoc(filename);
-                return;
-            }
-        }
-        this.currentDoc = null;
-        this.page = 1;
-        this.render();
+    slug(filename) {
+        return filename.replace(/\.md$/, '');
     }
 
-    formatPeriod(period) {
-        const parts = period.split('-');
+    formatPeriod(period, opts) {
+        const parts = String(period).split('-');
         if (parts.length < 2) return period;
         const date = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1);
 
-        return date.toLocaleDateString('en-US', {
-            month: 'long',
-            year: 'numeric',
-        });
+        return date.toLocaleDateString('en-US', opts);
     }
 
-    render() {
-        const metaEl = document.getElementById('meta');
-        const sectionsEl = document.getElementById('sections');
+    formatLong(period) {
+        return this.formatPeriod(period, { month: 'long', year: 'numeric' });
+    }
 
-        document.title = `${this.authorName} — Brag Doc`;
-        metaEl.innerHTML = `<span class="doc-label">${this.docs.length} period${this.docs.length !== 1 ? 's' : ''}</span>`;
-        sectionsEl.classList.remove('blog');
+    formatShort(period) {
+        return this.formatPeriod(period, { month: 'short', year: 'numeric' });
+    }
 
-        if (this.docs.length === 0) {
-            sectionsEl.innerHTML = `
-        <div class="empty">
-          <div class="empty-text">No brag docs yet</div>
-          <div class="empty-hint">Add markdown files to your brags folder</div>
-        </div>
-      `;
+    /** "Jan – Jul 2026", collapsing the year when both ends share it. */
+    formatRange() {
+        if (this.docs.length === 0) return '';
+        const newest = this.docs[0].period;
+        const oldest = this.docs[this.docs.length - 1].period;
+        if (newest === oldest) return this.formatShort(newest);
+
+        const sameYear =
+            String(newest).slice(0, 4) === String(oldest).slice(0, 4);
+        const from = sameYear
+            ? this.formatPeriod(oldest, { month: 'short' })
+            : this.formatShort(oldest);
+
+        return `${from} – ${this.formatShort(newest)}`;
+    }
+
+    renderMasthead() {
+        document.getElementById('author-name').textContent = this.authorName;
+
+        const avatarEl = document.getElementById('avatar');
+        avatarEl.innerHTML = this.avatar
+            ? `<img src="${esc(this.avatar)}" alt="" />`
+            : `<span class="avatar-monogram">${esc(monogram(this.authorName))}</span>`;
+
+        const role = this.docs.find((doc) => doc.role)?.role ?? '';
+        const range = this.formatRange();
+        document.getElementById('author-meta').textContent = [role, range]
+            .filter(Boolean)
+            .join(' · ');
+    }
+
+    renderSidebar() {
+        const listEl = document.getElementById('entry-list');
+        const activeFile = this.currentDoc?.filename;
+
+        listEl.innerHTML = this.docs
+            .map(
+                (doc) => `
+      <a class="entry${doc.filename === activeFile ? ' active' : ''}" href="#${esc(this.slug(doc.filename))}">
+        <span class="entry-caret" aria-hidden="true">${doc.filename === activeFile ? '›' : ''}</span>
+        <span class="entry-label">${esc(this.formatShort(doc.period))}</span>
+      </a>
+    `,
+            )
+            .join('');
+
+        // Keeps the active entry visible in the horizontal strip on mobile.
+        listEl
+            .querySelector('.entry.active')
+            ?.scrollIntoView({ block: 'nearest', inline: 'center' });
+    }
+
+    async handleRoute() {
+        const hash = window.location.hash.slice(1);
+        const requested = hash
+            ? hash.endsWith('.md')
+                ? hash
+                : `${hash}.md`
+            : this.docs[0]?.filename;
+        const meta = this.docs.find((doc) => doc.filename === requested);
+
+        if (!meta) {
+            this.renderEmpty();
             return;
         }
 
-        const totalPages = Math.ceil(this.docs.length / this.perPage);
-        const start = (this.page - 1) * this.perPage;
-        const pageDocs = this.docs.slice(start, start + this.perPage);
+        if (this.currentDoc?.filename === meta.filename) return;
 
-        sectionsEl.innerHTML = `
-      <div class="divider"></div>
-      <div class="doc-list">
-        ${pageDocs
-            .map(
-                (doc, i) => `
-          <article class="doc-entry" data-filename="${doc.filename}" style="animation-delay: ${i * 60}ms">
-            <header class="doc-entry-header">
-              <div class="doc-entry-meta">
-                <span class="doc-period">${this.formatPeriod(doc.period)}</span>
-                ${doc.role ? `<span class="doc-entry-role">${doc.role}</span>` : ''}
-              </div>
-            </header>
-            <div class="doc-entry-content">
-              ${doc.sections
-                  .map(
-                      (section) => `
-                <div class="entry-section">
-                  <h3 class="entry-section-title">${section.title}</h3>
-                  <div class="entry-section-content">${section.content}</div>
-                </div>
-              `,
-                  )
-                  .join('')}
-            </div>
-          </article>
-        `,
-            )
-            .join('')}
+        if (!this.cache.has(meta.filename)) this.renderSkeleton();
+        const doc = await this.fetchDoc(meta.filename);
+        if (!doc) {
+            this.renderEmpty();
+            return;
+        }
+
+        this.currentDoc = doc;
+        this.renderSidebar();
+        this.renderDoc();
+    }
+
+    handleKey(e) {
+        if (
+            e.metaKey ||
+            e.ctrlKey ||
+            e.altKey ||
+            (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')
+        ) {
+            return;
+        }
+
+        const index = this.docs.findIndex(
+            (doc) => doc.filename === this.currentDoc?.filename,
+        );
+        if (index === -1) return;
+
+        const next = this.docs[index + (e.key === 'ArrowDown' ? 1 : -1)];
+        if (!next) return;
+
+        e.preventDefault();
+        window.location.hash = this.slug(next.filename);
+    }
+
+    renderSkeleton() {
+        document.getElementById('main').innerHTML = `
+      <div class="skeleton" aria-busy="true" aria-label="Loading">
+        ${'<div class="skeleton-row"></div>'.repeat(6)}
       </div>
-      ${
-          totalPages > 1
-              ? `
-        <div class="pagination">
-          <button class="page-btn" onclick="app.prevPage()" ${this.page === 1 ? 'disabled' : ''}>
-            ← Previous
-          </button>
-          <span class="page-info">${this.page} / ${totalPages}</span>
-          <button class="page-btn" onclick="app.nextPage()" ${this.page === totalPages ? 'disabled' : ''}>
-            Next →
-          </button>
-        </div>
-      `
-              : ''
-      }
     `;
-
-        requestAnimationFrame(() => {
-            sectionsEl.querySelectorAll('.doc-entry').forEach((item) => {
-                item.classList.add('visible');
-                item.addEventListener('click', () => {
-                    this.loadDoc(item.dataset.filename);
-                });
-            });
-        });
     }
 
-    prevPage() {
-        if (this.page > 1) {
-            this.page--;
-            this.render();
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-        }
-    }
-
-    nextPage() {
-        const totalPages = Math.ceil(this.docs.length / this.perPage);
-        if (this.page < totalPages) {
-            this.page++;
-            this.render();
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-        }
+    renderEmpty() {
+        this.currentDoc = null;
+        document.title = this.authorName
+            ? `${this.authorName} — Brag Doc`
+            : 'Brag Doc';
+        document.getElementById('main').innerHTML = `
+      <div class="empty">
+        No brag docs yet
+        <div class="empty-hint">Add markdown files to your brags folder</div>
+      </div>
+    `;
     }
 
     renderDoc() {
-        const metaEl = document.getElementById('meta');
-        const sectionsEl = document.getElementById('sections');
+        const doc = this.currentDoc;
+        const label = this.formatLong(doc.period);
+        const isCurrent = this.docs[0]?.filename === doc.filename;
 
-        const periodLabel = this.formatPeriod(this.currentDoc.period);
-        document.title = `${periodLabel} — ${this.authorName}`;
-        metaEl.innerHTML = `
-      <span class="meta-period">${periodLabel}</span>
-      ${this.currentDoc.role ? `<span class="meta-role">${this.currentDoc.role}</span>` : ''}
-      <button class="back-btn" onclick="app.goBack()">← All periods</button>
-    `;
-        sectionsEl.classList.add('blog');
+        document.title = `${label} — ${this.authorName}`;
 
-        sectionsEl.innerHTML = `
-      <div class="divider"></div>
-      ${this.currentDoc.sections
+        const mainEl = document.getElementById('main');
+        mainEl.innerHTML = `
+      <div class="month-head">
+        <h2 class="month-label">${esc(label)}</h2>
+        ${isCurrent ? '<span class="month-badge">Current</span>' : ''}
+      </div>
+      ${doc.sections
           .map(
               (section, i) => `
-        <section class="section" style="animation-delay: ${200 + i * 100}ms">
+        <section class="section">
           <div class="section-header">
             <span class="section-number">${String(section.number || i + 1).padStart(2, '0')}</span>
-            <h2 class="section-title">${section.title}</h2>
+            <h3 class="section-title">${esc(section.title)}</h3>
           </div>
-          <div class="section-content">${section.content}</div>
+          ${section.content}
         </section>
       `,
           )
           .join('')}
     `;
 
-        requestAnimationFrame(() => {
-            sectionsEl
-                .querySelectorAll('.section')
-                .forEach((s) => s.classList.add('visible'));
-        });
-
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-
-    goBack() {
-        this.currentDoc = null;
-        window.location.hash = '';
-        this.render();
+        mainEl.scrollTop = 0;
     }
 }
 

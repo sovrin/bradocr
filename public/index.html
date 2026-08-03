@@ -3,29 +3,43 @@
     <head>
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <title>Oleg Kamlowski — Brag Doc</title>
+        <meta name="color-scheme" content="dark" />
+        <title>Brag Doc</title>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
         <link
-            href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,300;0,6..72,400;0,6..72,500;1,6..72,300;1,6..72,400;1,6..72,500&family=Instrument+Sans:wght@400;500;600&family=DM+Mono:wght@400;500&display=swap"
+            href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap"
             rel="stylesheet"
         />
         <link rel="stylesheet" href="style.css" />
     </head>
     <body>
-        <div class="container">
-            <header class="header">
-                <p class="doc-eyebrow">Brag Doc</p>
-                <h1 class="author-name" id="author-name"></h1>
-                <div class="meta" id="meta"></div>
+        <div class="app">
+            <header class="masthead">
+                <div class="avatar" id="avatar"></div>
+                <div class="masthead-text">
+                    <h1 class="author-name" id="author-name"></h1>
+                    <p class="author-meta" id="author-meta"></p>
+                </div>
             </header>
 
-            <main class="sections" id="sections">
-                <div class="loading">Loading...</div>
-            </main>
-        </div>
+            <div class="body">
+                <nav class="sidebar" aria-label="Entries">
+                    <p class="sidebar-label">Entries</p>
+                    <div class="entry-list" id="entry-list"></div>
+                    <div class="sidebar-foot" id="sidebar-foot"></div>
+                </nav>
 
-        <footer class="site-footer" id="site-footer"></footer>
+                <main class="main" id="main">
+                    <div class="skeleton" aria-busy="true" aria-label="Loading">
+                        <div class="skeleton-row"></div>
+                        <div class="skeleton-row"></div>
+                        <div class="skeleton-row"></div>
+                        <div class="skeleton-row"></div>
+                    </div>
+                </main>
+            </div>
+        </div>
 
         <script src="app.js"></script>
     </body>

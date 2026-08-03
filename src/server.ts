@@ -1,7 +1,7 @@
 import express, { type Request, type Response } from 'express';
+import { createRequire } from 'module';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { createRequire } from 'module';
 
 import { loadAllBrags, loadBragByFilename } from './brags.js';
 import { env } from './config';
@@ -15,19 +15,21 @@ const app = express();
 app.use(express.static(path.join(__dirname, '../public')));
 
 app.get('/api/config', (_req: Request, res: Response) => {
-    res.json({ name: env.AUTHOR_NAME, version });
+    res.json({
+        name: env.AUTHOR_NAME,
+        avatar: env.AVATAR_URL,
+        accentHue: env.ACCENT_HUE,
+        version,
+    });
 });
 
 app.get('/api/doc', (_req: Request, res: Response) => {
-    const docs = loadAllBrags(path.join(__dirname, '../brags'));
+    const docs = loadAllBrags(env.BRAGS_FOLDER);
     if (docs.length === 0) {
         return res.status(404).json({ error: 'No brag docs found' });
     }
     const latest = docs[0];
-    const doc = loadBragByFilename(
-        path.join(__dirname, '../brags'),
-        latest.filename,
-    );
+    const doc = loadBragByFilename(env.BRAGS_FOLDER, latest.filename);
     res.json(doc);
 });
 
@@ -40,7 +42,7 @@ app.get('/api/docs/full', (_req: Request, res: Response) => {
 });
 
 app.get('/api/docs', (_req: Request, res: Response) => {
-    const docs = loadAllBrags(path.join(__dirname, '../brags'));
+    const docs = loadAllBrags(env.BRAGS_FOLDER);
     res.json(docs);
 });
 
@@ -56,7 +58,7 @@ app.get('/api/docs/:filename', (req: Request, res: Response) => {
         return res.status(400).json({ error: 'Invalid brag doc filename' });
     }
 
-    const doc = loadBragByFilename(path.join(__dirname, '../brags'), filename);
+    const doc = loadBragByFilename(env.BRAGS_FOLDER, filename);
     if (!doc) {
         return res.status(404).json({ error: 'Brag doc not found' });
     }
@@ -65,5 +67,5 @@ app.get('/api/docs/:filename', (req: Request, res: Response) => {
 
 app.listen(env.PORT, () => {
     console.log(`Bragdoc running at http://localhost:${env.PORT}`);
-    console.log(`Add markdown files to: ${path.join(__dirname, '../brags')}`);
+    console.log(`Add markdown files to: ${env.BRAGS_FOLDER}`);
 });

@@ -1,6 +1,9 @@
+export type SectionType = 'items' | 'links';
+
 export type Section = {
     number: number;
     title: string;
+    type: SectionType;
     content: string;
 };
 
@@ -18,4 +21,6 @@ export type DocMeta = {
     name: string;
     role: string;
     period: string;
+    sectionCount: number;
+    itemCount: number;
 };

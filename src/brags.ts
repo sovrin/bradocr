@@ -4,71 +4,48 @@ import path from 'path';
 import type { BragDoc, DocMeta, Section } from './types';
 
 import { env } from './config';
-import { BRAG_FILENAME_REGEX } from './const';
+import { BRAG_FILENAME_REGEX, SECTION_NUMBER_REGEX } from './const';
+import { parseTokens, renderSection } from './markdown';
 
-function parseListItems(content: string): string {
-    const lines = content.split('\n');
-    const result: string[] = [];
-    let currentDepth = -1;
+type Heading = {
+    title: string;
+    number: number | null;
+    bodyStart: number;
+    bodyEnd: number;
+};
 
-    const closeToDepth = (targetDepth: number) => {
-        while (currentDepth > targetDepth) {
-            result.push('</li></ul>');
-            currentDepth--;
+/**
+ * Splits the document at every level-2 heading. Section bodies are sliced from
+ * the source by line so each one is rendered as markdown in its own right.
+ */
+function findSections(raw: string): Heading[] {
+    const tokens = parseTokens(raw);
+    const lineCount = raw.split('\n').length;
+    const headings: Heading[] = [];
+
+    for (let i = 0; i < tokens.length; i++) {
+        const token = tokens[i];
+        if (token.type !== 'heading_open' || token.tag !== 'h2' || !token.map) {
+            continue;
         }
-    };
 
-    for (const line of lines) {
-        const match = line.match(/^([ \t]*)- (.+)$/);
+        const heading = tokens[i + 1]?.content?.trim() ?? '';
+        const numbered = heading.match(SECTION_NUMBER_REGEX);
 
-        if (match) {
-            const indent = match[1].replace(/\t/g, '    ');
-            const depth = Math.floor(indent.length / 4);
-            const text = match[2];
-
-            if (currentDepth === -1) {
-                result.push('<ul class="brag-list">');
-                currentDepth = 0;
-                result.push(`<li>${text}`);
-            } else if (depth > currentDepth) {
-                result.push('<ul class="brag-list">');
-                currentDepth = depth;
-                result.push(`<li>${text}`);
-            } else {
-                closeToDepth(depth);
-                result.push('</li>');
-                result.push(`<li>${text}`);
-            }
-        } else {
-            if (currentDepth >= 0) {
-                result.push('</li>');
-                closeToDepth(0);
-                result.push('</ul>');
-                currentDepth = -1;
-            }
-            const trimmed = line.trim();
-            if (trimmed) result.push(`<p>${trimmed}</p>`);
+        const previous = headings[headings.length - 1];
+        if (previous) {
+            previous.bodyEnd = token.map[0];
         }
+
+        headings.push({
+            title: numbered ? numbered[2].trim() : heading,
+            number: numbered ? parseInt(numbered[1], 10) : null,
+            bodyStart: token.map[1],
+            bodyEnd: lineCount,
+        });
     }
 
-    if (currentDepth >= 0) {
-        result.push('</li>');
-        closeToDepth(0);
-        result.push('</ul>');
-    }
-
-    return result.join('\n');
-}
-
-function parseLinks(content: string): string {
-    return content.replace(
-        /\[([^\]]+)\]\(([^)]+)\)/g,
-        '<a href="$2" class="brag-link" target="_blank" rel="noopener">$1</a>',
-    );
-}
-
-function parseContent(content: string): string {
-    return parseLinks(parseListItems(content));
+    return headings;
 }
 
 export function parseBragDoc(filepath: string): BragDoc | null {
@@ -77,34 +54,24 @@ export function parseBragDoc(filepath: string): BragDoc | null {
     }
 
     const raw = fs.readFileSync(filepath, 'utf-8');
+    const lines = raw.split('\n');
 
     const name = env.AUTHOR_NAME;
     const roleMatch = raw.match(/\*\*Role:\*\*\s*(.+?)(?:\n|$)/);
     const periodMatch = raw.match(/\*\*Period:\*\*\s*(.+?)(?:\n|$)/);
 
-    const sectionHeaderRegex = /^##\s+(\d+)\.\s+(.+)$/gm;
-    const matches = [...raw.matchAll(sectionHeaderRegex)];
+    const sections: Section[] = findSections(raw).map((heading, index) => {
+        const body = lines
+            .slice(heading.bodyStart, heading.bodyEnd)
+            .join('\n')
+            .trim();
 
-    const sections: Section[] = [];
-
-    for (let i = 0; i < matches.length; i++) {
-        const match = matches[i];
-        const nextMatch = matches[i + 1];
-
-        const sectionNumber = parseInt(match[1], 10);
-        const sectionTitle = match[2].trim();
-
-        const sectionStart = match.index! + match[0].length;
-        const sectionEnd = nextMatch ? nextMatch.index! : raw.length;
-
-        const sectionContentRaw = raw.slice(sectionStart, sectionEnd).trim();
-
-        sections.push({
-            number: sectionNumber,
-            title: sectionTitle,
-            content: parseContent(sectionContentRaw),
-        });
-    }
+        return {
+            number: heading.number ?? index + 1,
+            title: heading.title,
+            ...renderSection(body),
+        };
+    });
 
     return {
         filename: path.basename(filepath),
@@ -133,6 +100,12 @@ export function loadAllBrags(bragsDir: string): DocMeta[] {
                 name: doc.name,
                 role: doc.role,
                 period: doc.period,
+                sectionCount: doc.sections.length,
+                itemCount: doc.sections.reduce(
+                    (sum, section) =>
+                        sum + (section.content.match(/<li[ >]/g)?.length ?? 0),
+                    0,
+                ),
             });
         }
     }
