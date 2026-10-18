@@ -2,75 +2,27 @@
 
 ## Concept & Vision
 
-Personal brag doc website for **Oleg Kamlowski**. Each markdown file in `brags/` represents one period (e.g. `2026-02.md`). The interface is a dark, terminal-inspired reading experience — one month shown at a time, a sidebar switching between months.
-
-Design source: Claude Design project `b3dca574-c7c1-482e-944a-1161284a91aa` (`design_handoff_brag_doc/`). High fidelity — colors, typography, spacing and the accent reveal are intentional.
+Personal brag doc website for **Oleg Kamlowski**. Each markdown file in `brags/` represents one period (e.g. `2026-02.md`). One month is shown at a time, with an index column switching between months.
 
 ## Design Language
 
-**Aesthetic Direction**: Dark editorial terminal — monospace headings and labels, sans body copy, a single warm accent.
+Built on [aequitas](../aequitas), the shared CSS design language: golden-ratio scale, frosted glass where things float, flat tints where you click, light and dark following the OS. bragdocr adds only `app/assets/app.css` (unlayered, so it wins over aequitas' layers) and never hard-codes colour, space or type: everything is an `--ae-*` token.
 
-**Color Palette**:
-
-- Background: `#0b0b0a`
-- Text: `#e8e6e1` (base), `#f3f1ec` (headings/emphasis), `#d9d7d1` (bullets)
-- Muted text: `#c9c6bf` (section titles, evidence links), `#9c9a93` (sub-bullets, subtitle), `#a9a6a0` (inactive entry), `#6f6c64` (labels)
-- Neutral (pre-reveal accent, sub-bullet marker): `#5f5c54`
-- Accent: `oklch(75% 0.16 var(--accent-hue))`, hue default `75` (warm amber), overridable via `ACCENT_HUE`
-- Inline code: `#e7d9b8` on `rgba(255,255,255,0.07)`; inside sub-bullets `#c9bd9c` on `rgba(255,255,255,0.06)`
-- Borders/dividers: `rgba(255,255,255,0.08)`
-- Hover: `rgba(255,255,255,0.06)`; active entry: `rgba(255,255,255,0.05)`
-- Selection: `#3a2f1a` on `#fff`
-
-**Typography**:
-
-- Mono: `IBM Plex Mono` — name, month heading, sidebar, section numbers and titles, code, evidence links, badges (400/500/600/700)
-- Sans: `IBM Plex Sans` — body copy (400/500/600)
-- Loaded from Google Fonts
-
-**Spatial System**:
-
-- Masthead padding: `36px 56px 28px`, avatar 64×64 circle, `gap: 20px`
-- Sidebar: `230px` fixed, padding `32px 20px`, right border
-- Main: `padding: 44px 56px`, own scroll container
-- Section gap `44px`, item gap `11px`, bullet text `15.5px`
-- Compact density (≤1100px): `28px 40px` padding, `26px` / `6px` gaps, `14px` bullets
-
-**Motion**:
-
-- **Accent reveal**: every accent-carrying element (entry caret, section numbers, bullet markers, `CURRENT` badge, evidence arrows, inline links) starts at the neutral `#5f5c54` and transitions to the accent over `900ms ease`, triggered `250ms` after mount by `body.themed`. Implemented with a single `--theme` custom property — no per-element JS.
-- No other animation; hover states are `0.15s`.
-- `prefers-reduced-motion` collapses all transitions.
+- **Accent**: `ACCENT_HUE` sets `--ae-hue` and `--ae-neutral-hue` on `<html>` (default `75`, warm amber), so neutrals carry a whisper of the accent. Hues 150–220 get a darker fill so white text on it stays 4.5:1.
+- **Theme**: Light / System / Dark switch at the foot of the index (top row on phones), remembered in the `ae-theme` cookie and rendered on the server, so the first paint is final.
+- **Accent reveal**: a beat after load the accent crossfades from neutral, once per visit. One CSS animation on `:root` of aequitas' registered `--ae-accent-light` / `--ae-accent-dark`; ink, fills and aurora all derive from them. Reduced motion shortens `--ae-duration` to 1ms, which skips it.
+- **Type**: aequitas' one family and scale, five roles. Month title `h1` at 4xl; section label `h2` at `l`, weight 560, under a mono accent number; entries at base with φ leading and `text-wrap: pretty`; context sub-bullets a quarter step down (base · φ^-¼, the same as aequitas' code size) and muted; index months and section links at `s` with tabular figures, captions at `xs`.
+- **Transitions** (all on aequitas' `--ae-ease` and duration tokens): on load the month bars grow from zero in a 40ms stagger, in step with the reveal. A month opened by pointer fades and rises into place and its section links stagger in under it; arrow-key steps and the server-rendered first paint stay instant. The skeleton only fades in after 150ms, so fast loads never flash it. Section links smooth-scroll; a month switch lands at the top at once. Reduced motion keeps only the month fade.
 
 ## Layout & Structure
 
-Single page, one month at a time.
+A document, not a dashboard: an index column that stays put, and the month as a ledger beside it.
 
-**Masthead** (full width, bottom border):
-
-- Circular avatar from `AVATAR_URL`; falls back to a mono monogram of the author's initials in the accent color
-- Name in mono 30px/600
-- Subtitle: role + period range, e.g. `Senior Software Developer · Jan – Jul 2026` (year collapses on the left side when both ends share it)
-
-**Sidebar** (`ENTRIES`):
-
-- One row per period, newest first, labelled `Feb 2026`
-- Active row: `rgba(255,255,255,0.05)` background, `›` caret in accent, label `#f3f1ec`/600
-- Rows are links (`href="/2026-02"`) — keyboard focusable, middle-clickable
-- Active row is scrolled into view (matters for the mobile strip)
-- Version tag pinned to the sidebar foot
-
-**Main content**:
-
-- Month heading (mono 22px) + `CURRENT` pill for the newest period only
-- One block per section: two-digit number in accent mono, uppercase mono title, hairline rule
-- Bullet items: `▸` accent marker, 15.5px sans; sub-bullets indented with a `·` marker in `#5f5c54`, 13.5px, muted
-- The Evidence section renders as a column of `→` links in mono instead of bullets
-
-**Responsive**:
-
-- ≤1100px: compact density
-- ≤768px: sidebar becomes a sticky horizontally-scrolling entry strip above the content; document scrolls normally instead of the main pane
+- **Index** (sticky, full height, hairline on its end edge): avatar from `AVATAR_URL` (initials as fallback), name and role; the period range, captioned `items per month`; then one row per month, newest first: `Jul 2026`, a bar for how busy it was (items against the busiest month, which runs full length; no track, so it reads as an amount, not progress), the count. The open month expands to list its sections, and scroll-spy marks the one in view (the end of the page marks the last). Theme switch and version at the foot.
+- **Month**: the month as `h1`, `Current` badge on the newest period, `N items across N sections`. Each section opens with a hairline; once the column is at least 40rem wide it becomes a ledger row, with the doc's two-digit number and title in a sticky 9rem label column and the entries beside it in `.prose`. Entries get accent square markers; sub-bullets read a step down and muted. The Evidence section is an aequitas `.list` of link rows.
+- **Pager**: Older / Newer months as flat tinted blocks at the end of the month, where you finish reading. `ArrowUp` / `ArrowDown` do the same.
+- **Phone** (under 48rem): the index becomes a header, with name and theme switch on one row and the months as a horizontal strip with the active one centred. Sections stack.
+- **States**: skeleton while a month loads; empty state for no docs at all, or for an unknown month (with a link to the latest). A skip link jumps to the month.
 
 ## Markdown Format
 
@@ -118,13 +70,14 @@ Document structure (`server/utils/brags.ts`):
 - `**Period:** Value` → period metadata (e.g. `2026-02`)
 - Every level-2 heading starts a section; the body is everything up to the next one, sliced by line from the source and rendered as markdown in its own right
 - `## 3. Title` → number `3`, title `Title`. An unnumbered `## Title` falls back to its position.
-- A section whose content is nothing but links (detected on the token stream, so labels keep their own inline markup) becomes `type: 'links'` and renders as the evidence arrow column. Everything else is `type: 'items'`.
+- A section whose content is nothing but links (detected on the token stream, so labels keep their own inline markup) becomes `type: 'links'` and renders as an aequitas `.list` of link rows. Everything else is `type: 'items'`.
 - Files sorted descending by period string
 
 Rendering (`server/utils/markdown.ts`):
 
 - `html: false` — raw HTML in a brag doc is escaped, never passed through, so a doc cannot inject markup
-- Class hooks on the token renderer: `brag-list` (ul), `brag-ol` (ol), `brag-code` (inline code), `brag-quote`, `brag-table`, `brag-rule`, `brag-image`, `brag-link`
+- aequitas styles the bare elements; tables get its `table` class
+- Ticket keys (`SHAR-195`, any `ABC-123`) are wrapped in `.brag-key` so they never break at the hyphen
 - `http(s)` links get `target="_blank" rel="noopener noreferrer"`; other schemes are left alone, and markdown-it's own link validation drops unsafe ones
 - Fenced code keeps markdown-it's `language-*` class on the inner `<code>`
 
@@ -132,9 +85,9 @@ Rendering (`server/utils/markdown.ts`):
 
 - Path routing per period (`/2026-02`), server-rendered; `/` → newest period. Old `#2026-02` links redirect
 - Section content is fetched per period from `/api/docs/:filename`
-- `ArrowUp` / `ArrowDown` step through periods
+- `ArrowUp` / `ArrowDown` step through periods; section anchors (`/2026-06#evidence`) are linkable
 - Page title tracks the period (`"February 2026 — Oleg Kamlowski"`)
-- Skeleton shimmer while a period loads; empty state when `brags/` has no files
+- Skeleton shimmer while a period loads; empty state when `brags/` has no files or the month is unknown
 
 ## Configuration
 
@@ -143,13 +96,13 @@ Environment (`server/utils/config.ts`, validated with zod; `.env` is loaded in d
 - `AUTHOR_NAME` — required
 - `PORT` — default `3000` (read by Nitro)
 - `BRAGS_FOLDER` — default `./brags`
-- `AVATAR_URL` — optional; masthead avatar, e.g. `https://github.com/<user>.png`
+- `AVATAR_URL` — optional; avatar in the index, e.g. `https://github.com/<user>.png`
 - `ACCENT_HUE` — optional `0`–`360`, default `75`
 
 ## API
 
 - `GET /api/config` — `{ name, avatar, accentHue, version }`
-- `GET /api/docs` — list of `DocMeta[]` (filename, name, role, period, sectionCount, itemCount) — used by the sidebar and masthead
+- `GET /api/docs` — list of `DocMeta[]` (filename, name, role, period, sectionCount, itemCount) — used by the index
 - `GET /api/docs/:filename` — single `BragDoc` by filename — used by the main pane
 - `GET /api/docs/full` — list of full `BragDoc[]` with sections (unused by frontend)
 - `GET /api/doc` — latest doc only (legacy)
@@ -166,7 +119,7 @@ Environment (`server/utils/config.ts`, validated with zod; `.env` is loaded in d
             "number": 1,
             "title": "Key Wins",
             "type": "items",
-            "content": "<ul class=\"brag-list\">...</ul>"
+            "content": "<ul>...</ul>"
         }
     ]
 }
@@ -174,15 +127,18 @@ Environment (`server/utils/config.ts`, validated with zod; `.env` is loaded in d
 
 ## Technical Approach
 
-**Stack**: Nuxt 4 (Vue + Nitro) + TypeScript. `markdown-it` for markdown, rendered on the server. One page component renders masthead, sidebar and the selected period.
+**Stack**: Nuxt 4 (Vue + Nitro) + TypeScript. `markdown-it` for markdown, rendered on the server. One page component renders the index and the selected month. Styled with aequitas, consumed from its built `dist/` in the sibling checkout (`../aequitas`, or `AEQUITAS_DIST`), exactly like inanitas.
 
 **File Structure**:
 
 ```
-nuxt.config.ts    # head (fonts), global stylesheet
+nuxt.config.ts    # aequitas stylesheets + @aequitas alias, head
 app/
+├── app.vue             # server-rendered theme, NuxtPage
 ├── pages/[[slug]].vue  # the whole UI — routing, render, formatting
-├── assets/style.css    # All styles, design tokens as custom properties
+├── components/ae/      # Segmented, ThemeSwitch (aequitas controls as Vue components)
+├── composables/theme.ts  # theme mode from the ae-theme cookie
+├── assets/app.css      # bragdoc's overrides on top of aequitas
 server/
 ├── api/          # /api/config, /api/doc, /api/docs, /api/docs/full, /api/docs/:filename
 ├── utils/
@@ -192,11 +148,11 @@ server/
 │   └── const.ts      # filename + section-number regexes
 shared/
 └── types.ts      # BragDoc, Section, DocMeta
-templates/
-├── sign_in.html  # oauth2-proxy sign-in page
-├── error.html    # oauth2-proxy error page
+templates/        # oauth2-proxy pages: a small inline subset of aequitas tokens (they load before sign-in,
+├── sign_in.html  #   so they can't use the app's stylesheet); hue fixed at 75, keep in step with ACCENT_HUE;
+├── error.html    #   theme follows the OS or the app's ae-theme cookie
 brags/
 └── YYYY-MM.md    # One file per period
 ```
 
-**Dev**: `npm run dev`. **Prod**: `npm run build && npm start` → `http://localhost:3000`
+**Dev**: `(cd ../aequitas && pnpm build)` once, then `npm run dev`. **Prod**: `npm run build && npm start` → `http://localhost:3000`. **Docker**: compose passes `../aequitas/dist` in as the `aequitas` build context.

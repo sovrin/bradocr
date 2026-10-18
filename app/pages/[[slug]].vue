@@ -1,10 +1,13 @@
 <script setup lang="ts">
-// Same key for every period, so masthead and sidebar stay mounted while switching.
+import ThemeSwitch from '~/components/ae/ThemeSwitch.vue';
+
+// Same key for every period, so the index stays mounted while switching.
 definePageMeta({ key: 'bragdoc' });
 
-const THEME_REVEAL_DELAY = 250;
+const SKELETON_WIDTHS = [36, 92, 84, 61, 88, 70, 47];
 
 const route = useRoute();
+const theme = useThemeMode();
 const { data: config } = await useFetch('/api/config');
 const { data: docs } = await useFetch('/api/docs', { default: () => [] });
 
@@ -62,12 +65,47 @@ const monogram = computed(() =>
         .map((part) => part[0].toUpperCase())
         .join(''),
 );
-const authorMeta = computed(() =>
-    [docs.value.find((d) => d.role)?.role ?? '', range.value]
-        .filter(Boolean)
-        .join(' · '),
+const role = computed(() => docs.value.find((d) => d.role)?.role ?? '');
+const busiest = computed(() =>
+    Math.max(1, ...docs.value.map((d) => d.itemCount)),
 );
-const isCurrent = computed(() => docs.value[0]?.filename === doc.value?.filename);
+
+const index = computed(() =>
+    docs.value.findIndex((d) => d.filename === doc.value?.filename),
+);
+const meta = computed(() => docs.value[index.value]);
+const isCurrent = computed(() => index.value === 0);
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+/** Newer sits above in the index, so ↑ goes newer and ↓ older. */
+const newer = computed(() => docs.value[index.value - 1]);
+const older = computed(() =>
+    index.value === -1 ? undefined : docs.value[index.value + 1],
+);
+
+/** `## 3. Leadership & Collaboration` → `#leadership-collaboration`, the anchor the index links to. */
+const sections = computed(() =>
+    (doc.value?.sections ?? []).map((section, i) => ({
+        ...section,
+        id:
+            section.title
+                .toLowerCase()
+                .replace(/[^a-z0-9]+/g, '-')
+                .replace(/^-|-$/g, '') || `section-${i + 1}`,
+        label: String(section.number || i + 1).padStart(2, '0'),
+    })),
+);
+
+// Hues between about 150 and 220 are light: aequitas darkens their fill so white text on it stays 4.5:1.
+const accentStyle = computed(() => {
+    const hue = config.value?.accentHue;
+    if (hue === undefined) return '';
+    const fill =
+        hue >= 150 && hue <= 220
+            ? `; --ae-accent-light: oklch(0.5 0.15 ${hue})`
+            : '';
+    return `--ae-hue: ${hue}; --ae-neutral-hue: ${hue}${fill}`;
+});
 
 useHead({
     title: () =>
@@ -76,143 +114,286 @@ useHead({
             : authorName.value
               ? `${authorName.value} — Brag Doc`
               : 'Brag Doc',
-    htmlAttrs: {
-        style: () =>
-            config.value ? `--accent-hue: ${config.value.accentHue}` : '',
-    },
+    htmlAttrs: { style: accentStyle },
 });
 
-const mainEl = ref<HTMLElement>();
-const listEl = ref<HTMLElement>();
+const indexEl = ref<HTMLElement>();
+const activeSection = ref('');
+let spy: IntersectionObserver | undefined;
+
+/** Marks the section crossing the top quarter of the viewport, and keeps the active month in view on the mobile strip. */
+function track() {
+    activeSection.value = sections.value[0]?.id ?? '';
+    indexEl.value
+        ?.querySelector('[aria-current="page"]')
+        ?.scrollIntoView({ block: 'nearest', inline: 'center' });
+
+    spy?.disconnect();
+    spy = new IntersectionObserver(
+        (entries) => {
+            for (const entry of entries) {
+                if (entry.isIntersecting) activeSection.value = entry.target.id;
+            }
+        },
+        { rootMargin: '0px 0px -75% 0px' },
+    );
+    for (const el of document.querySelectorAll('.brag-section')) {
+        spy.observe(el);
+    }
+}
+
+// The last section can't reach the top quarter, so the end of the page marks it instead.
+function trackEnd() {
+    const end =
+        innerHeight + scrollY >= document.documentElement.scrollHeight - 2;
+    if (end) activeSection.value = sections.value.at(-1)?.id ?? '';
+}
+
+// Month switches animate for pointer navigation only: not on the server-rendered first paint, and
+// not for arrow-key steps, which are fast and repeated.
+const motion = ref(false);
 
 watch(
     () => doc.value?.filename,
     () => {
-        if (mainEl.value) mainEl.value.scrollTop = 0;
-        // Keeps the active entry visible in the horizontal strip on mobile.
-        listEl.value
-            ?.querySelector('.entry.active')
-            ?.scrollIntoView({ block: 'nearest', inline: 'center' });
+        track();
+        if (doc.value) requestAnimationFrame(() => (motion.value = true));
     },
     { flush: 'post' },
 );
 
+/** Smooth only for in-page jumps, so a month switch still lands at the top at once. */
+function jump(id: string) {
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    document
+        .getElementById(id)
+        ?.scrollIntoView({ behavior: reduce ? 'instant' : 'smooth' });
+    history.replaceState(history.state, '', `#${id}`);
+}
+
 function handleKey(e: KeyboardEvent) {
-    if (
-        e.metaKey ||
-        e.ctrlKey ||
-        e.altKey ||
-        (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')
-    ) {
-        return;
-    }
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
 
-    const index = docs.value.findIndex(
-        (d) => d.filename === doc.value?.filename,
-    );
-    if (index === -1) return;
-
-    const next = docs.value[index + (e.key === 'ArrowDown' ? 1 : -1)];
+    const next =
+        e.key === 'ArrowUp'
+            ? newer.value
+            : e.key === 'ArrowDown'
+              ? older.value
+              : undefined;
     if (!next) return;
 
     e.preventDefault();
+    motion.value = false;
     navigateTo(`/${slug(next.filename)}`);
 }
 
 onMounted(() => {
-    // Old bookmarks used hash routing (`#2026-02`).
+    // Old bookmarks used hash routing (`/#2026-02`); section anchors stay as they are.
     const hash = location.hash.slice(1);
-    if (hash) navigateTo(`/${slug(hash)}`, { replace: true });
+    if (location.pathname === '/' && /^\d{4}-\d{2}(\.md)?$/.test(hash)) {
+        navigateTo(`/${slug(hash)}`, { replace: true });
+    }
 
     document.addEventListener('keydown', handleKey);
-    setTimeout(
-        () => document.body.classList.add('themed'),
-        THEME_REVEAL_DELAY,
-    );
+    addEventListener('scroll', trackEnd, { passive: true });
+    track();
+    motion.value = true;
 });
 
-onUnmounted(() => document.removeEventListener('keydown', handleKey));
+onUnmounted(() => {
+    document.removeEventListener('keydown', handleKey);
+    removeEventListener('scroll', trackEnd);
+    spy?.disconnect();
+});
 </script>
 
 <template>
-    <div class="app">
-        <header class="masthead">
-            <div class="avatar">
-                <img v-if="config?.avatar" :src="config.avatar" alt="" />
-                <span v-else class="avatar-monogram">{{ monogram }}</span>
-            </div>
-            <div class="masthead-text">
-                <h1 class="author-name">{{ authorName }}</h1>
-                <p class="author-meta">{{ authorMeta }}</p>
-            </div>
-        </header>
+    <a class="skip-link" href="#main">Skip to the month</a>
 
-        <div class="body">
-            <nav class="sidebar" aria-label="Entries">
-                <p class="sidebar-label">Entries</p>
-                <div ref="listEl" class="entry-list">
-                    <NuxtLink
-                        v-for="entry in docs"
-                        :key="entry.filename"
-                        class="entry"
-                        :class="{ active: entry.filename === doc?.filename }"
-                        :to="`/${slug(entry.filename)}`"
-                    >
-                        <span class="entry-caret" aria-hidden="true">{{
-                            entry.filename === doc?.filename ? '›' : ''
-                        }}</span>
-                        <span class="entry-label">{{
-                            formatShort(entry.period)
-                        }}</span>
-                    </NuxtLink>
+    <div class="brag-page" :data-motion="motion || undefined">
+        <aside ref="indexEl" class="brag-index" aria-label="Brag doc">
+            <header class="brag-id">
+                <span class="avatar" aria-hidden="true">
+                    <img v-if="config?.avatar" :src="config.avatar" alt="" />
+                    <template v-else>{{ monogram }}</template>
+                </span>
+                <div class="brag-id-text">
+                    <strong>{{ authorName }}</strong>
+                    <span v-if="role" class="text-s text-muted">{{
+                        role
+                    }}</span>
                 </div>
-                <div class="sidebar-foot">
-                    {{ config?.version ? `v${config.version}` : '' }}
-                </div>
+                <ThemeSwitch v-model="theme" class="brag-theme-top" />
+            </header>
+
+            <nav class="toc brag-months" aria-label="Months">
+                <p class="caption brag-range">{{ range }} · items per month</p>
+                <ul>
+                    <li v-for="(entry, i) in docs" :key="entry.filename">
+                        <NuxtLink
+                            :to="`/${slug(entry.filename)}`"
+                            :aria-current="
+                                entry.filename === doc?.filename
+                                    ? 'page'
+                                    : undefined
+                            "
+                        >
+                            <span>{{ formatShort(entry.period) }}</span>
+                            <span
+                                class="brag-bar"
+                                aria-hidden="true"
+                                :style="{
+                                    '--share': entry.itemCount / busiest,
+                                    '--i': i,
+                                }"
+                            ></span>
+                            <span class="tabular"
+                                >{{ entry.itemCount
+                                }}<span class="sr-only"> items</span></span
+                            >
+                        </NuxtLink>
+                        <ul
+                            v-if="entry.filename === doc?.filename"
+                            class="brag-chapters"
+                        >
+                            <li
+                                v-for="(section, i) in sections"
+                                :key="section.id"
+                                :style="{ '--i': i }"
+                            >
+                                <a
+                                    :href="`#${section.id}`"
+                                    @click.prevent="jump(section.id)"
+                                    :aria-current="
+                                        section.id === activeSection
+                                            ? 'true'
+                                            : undefined
+                                    "
+                                    >{{ section.title }}</a
+                                >
+                            </li>
+                        </ul>
+                    </li>
+                </ul>
             </nav>
 
-            <main ref="mainEl" class="main">
-                <div
-                    v-if="status === 'pending'"
-                    class="skeleton"
-                    aria-busy="true"
-                    aria-label="Loading"
+            <footer class="brag-index-foot">
+                <ThemeSwitch v-model="theme" />
+                <span v-if="config?.version" class="caption tabular"
+                    >v{{ config.version }}</span
                 >
-                    <div v-for="i in 6" :key="i" class="skeleton-row" />
-                </div>
+            </footer>
+        </aside>
 
-                <template v-else-if="doc">
-                    <div class="month-head">
-                        <h2 class="month-label">
-                            {{ formatLong(doc.period) }}
-                        </h2>
-                        <span v-if="isCurrent" class="month-badge"
+        <main
+            id="main"
+            class="brag"
+            tabindex="-1"
+            :aria-busy="status === 'pending' || undefined"
+        >
+            <div
+                v-if="status === 'pending'"
+                class="brag-loading stack gap-4"
+                aria-hidden="true"
+            >
+                <span
+                    v-for="(width, i) in SKELETON_WIDTHS"
+                    :key="i"
+                    class="skeleton"
+                    :class="{ 'brag-skeleton-title': i === 0 }"
+                    :style="{ inlineSize: `${width}%` }"
+                ></span>
+            </div>
+
+            <article v-else-if="doc" :key="doc.filename" class="brag-doc">
+                <header class="brag-head">
+                    <h1>{{ formatLong(doc.period) }}</h1>
+                    <p class="brag-head-meta">
+                        <span v-if="isCurrent" class="badge" data-dot
                             >Current</span
                         >
-                    </div>
-                    <section
-                        v-for="(section, i) in doc.sections"
-                        :key="i"
-                        class="section"
-                    >
-                        <div class="section-header">
-                            <span class="section-number">{{
-                                String(section.number || i + 1).padStart(2, '0')
-                            }}</span>
-                            <h3 class="section-title">{{ section.title }}</h3>
-                        </div>
-                        <!-- Rendered server-side by markdown-it with html: false. -->
-                        <div class="section-body" v-html="section.content" />
-                    </section>
-                </template>
+                        <span v-if="meta" class="tabular"
+                            >{{ plural(meta.itemCount, 'item') }} across
+                            {{ plural(meta.sectionCount, 'section') }}</span
+                        >
+                    </p>
+                </header>
 
-                <div v-else class="empty">
-                    No brag docs yet
-                    <div class="empty-hint">
-                        Add markdown files to your brags folder
-                    </div>
-                </div>
-            </main>
-        </div>
+                <section
+                    v-for="section in sections"
+                    :id="section.id"
+                    :key="section.id"
+                    class="brag-section"
+                    :aria-labelledby="`${section.id}-title`"
+                >
+                    <h2 :id="`${section.id}-title`">
+                        <span class="brag-number tabular">{{
+                            section.label
+                        }}</span>
+                        <span>{{ section.title }}</span>
+                    </h2>
+                    <!-- Rendered server-side by markdown-it with html: false. -->
+                    <div class="prose" v-html="section.content" />
+                </section>
+
+                <nav class="brag-pager" aria-label="Other months">
+                    <NuxtLink
+                        v-if="older"
+                        :to="`/${slug(older.filename)}`"
+                        rel="prev"
+                    >
+                        <span class="caption"
+                            ><i
+                                class="icon"
+                                data-icon="arrow-down"
+                                data-size="s"
+                                aria-hidden="true"
+                            ></i>
+                            Older</span
+                        >
+                        <span>{{ formatLong(older.period) }}</span>
+                    </NuxtLink>
+                    <NuxtLink
+                        v-if="newer"
+                        :to="`/${slug(newer.filename)}`"
+                        rel="next"
+                        data-newer
+                    >
+                        <span class="caption"
+                            >Newer
+                            <i
+                                class="icon"
+                                data-icon="arrow-up"
+                                data-size="s"
+                                aria-hidden="true"
+                            ></i
+                        ></span>
+                        <span>{{ formatLong(newer.period) }}</span>
+                    </NuxtLink>
+                </nav>
+            </article>
+
+            <div v-else class="empty">
+                <i class="icon" data-icon="inbox" data-size="xl"></i>
+                <template v-if="docs.length">
+                    <h4>No brag doc for this month</h4>
+                    <p>Pick a month from the index, or open the latest one.</p>
+                    <NuxtLink
+                        class="btn"
+                        data-variant="primary"
+                        data-size="s"
+                        :to="`/${slug(docs[0].filename)}`"
+                        >Open {{ formatLong(docs[0].period) }}</NuxtLink
+                    >
+                </template>
+                <template v-else>
+                    <h4>No brag docs yet</h4>
+                    <p>
+                        Add a <code>YYYY-MM.md</code> file to the brags folder
+                        and reload.
+                    </p>
+                </template>
+            </div>
+        </main>
     </div>
 </template>

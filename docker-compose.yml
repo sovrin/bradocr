@@ -1,6 +1,9 @@
 services:
     brag:
-        build: .
+        build:
+            context: .
+            additional_contexts:
+                aequitas: ../aequitas/dist
         volumes:
             - ./brags:/app/brags
         restart: unless-stopped
