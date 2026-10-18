@@ -56,7 +56,7 @@ Single page, one month at a time.
 
 - One row per period, newest first, labelled `Feb 2026`
 - Active row: `rgba(255,255,255,0.05)` background, `›` caret in accent, label `#f3f1ec`/600
-- Rows are anchors (`href="#2026-02"`) — keyboard focusable, middle-clickable
+- Rows are links (`href="/2026-02"`) — keyboard focusable, middle-clickable
 - Active row is scrolled into view (matters for the mobile strip)
 - Version tag pinned to the sidebar foot
 
@@ -109,9 +109,9 @@ One file per period in `brags/`, named `YYYY-MM.md`:
 [Header API PR](https://github.com/org/repo/pull/197)
 ```
 
-**Parsing** — full CommonMark via `markdown-it` (`src/markdown.ts`), plus the tables and strikethrough of its default preset and `linkify` for bare URLs. Anything valid markdown works in a section body: headings, ordered and loose lists, arbitrary nesting, blockquotes, fenced code, tables, rules, images, reference links, entities.
+**Parsing** — full CommonMark via `markdown-it` (`server/utils/markdown.ts`), plus the tables and strikethrough of its default preset and `linkify` for bare URLs. Anything valid markdown works in a section body: headings, ordered and loose lists, arbitrary nesting, blockquotes, fenced code, tables, rules, images, reference links, entities.
 
-Document structure (`src/brags.ts`):
+Document structure (`server/utils/brags.ts`):
 
 - Name comes from `AUTHOR_NAME`
 - `**Role:** Value` → role metadata
@@ -121,7 +121,7 @@ Document structure (`src/brags.ts`):
 - A section whose content is nothing but links (detected on the token stream, so labels keep their own inline markup) becomes `type: 'links'` and renders as the evidence arrow column. Everything else is `type: 'items'`.
 - Files sorted descending by period string
 
-Rendering (`src/markdown.ts`):
+Rendering (`server/utils/markdown.ts`):
 
 - `html: false` — raw HTML in a brag doc is escaped, never passed through, so a doc cannot inject markup
 - Class hooks on the token renderer: `brag-list` (ul), `brag-ol` (ol), `brag-code` (inline code), `brag-quote`, `brag-table`, `brag-rule`, `brag-image`, `brag-link`
@@ -130,18 +130,18 @@ Rendering (`src/markdown.ts`):
 
 ## Features & Interactions
 
-- Hash routing per period (`#2026-02`); no hash → newest period
-- Section content is fetched per period from `/api/docs/:filename` and cached in memory, so switching months hits the network once
+- Path routing per period (`/2026-02`), server-rendered; `/` → newest period. Old `#2026-02` links redirect
+- Section content is fetched per period from `/api/docs/:filename`
 - `ArrowUp` / `ArrowDown` step through periods
 - Page title tracks the period (`"February 2026 — Oleg Kamlowski"`)
 - Skeleton shimmer while a period loads; empty state when `brags/` has no files
 
 ## Configuration
 
-Environment (`src/config.ts`, validated with zod):
+Environment (`server/utils/config.ts`, validated with zod; `.env` is loaded in dev and by `npm start`):
 
 - `AUTHOR_NAME` — required
-- `PORT` — default `3000`
+- `PORT` — default `3000` (read by Nitro)
 - `BRAGS_FOLDER` — default `./brags`
 - `AVATAR_URL` — optional; masthead avatar, e.g. `https://github.com/<user>.png`
 - `ACCENT_HUE` — optional `0`–`360`, default `75`
@@ -174,21 +174,24 @@ Environment (`src/config.ts`, validated with zod):
 
 ## Technical Approach
 
-**Stack**: Node.js + Express + TypeScript, served via `tsx`. `markdown-it` for markdown. No frontend framework or build step — the page is a static shell driven by one class.
+**Stack**: Nuxt 4 (Vue + Nitro) + TypeScript. `markdown-it` for markdown, rendered on the server. One page component renders masthead, sidebar and the selected period.
 
 **File Structure**:
 
 ```
-src/
-├── brags.ts      # document structure, file loading
-├── markdown.ts   # markdown-it instance, class hooks, evidence detection
-├── config.ts     # env schema
-├── const.ts      # filename + section-number regexes
-├── server.ts     # Express server (port 3000)
-public/
-├── index.html    # Static shell — masthead, sidebar, main
-├── style.css     # All styles, design tokens as custom properties
-├── app.js        # Bragdoc class — routing, render, formatting
+nuxt.config.ts    # head (fonts), global stylesheet
+app/
+├── pages/[[slug]].vue  # the whole UI — routing, render, formatting
+├── assets/style.css    # All styles, design tokens as custom properties
+server/
+├── api/          # /api/config, /api/doc, /api/docs, /api/docs/full, /api/docs/:filename
+├── utils/
+│   ├── brags.ts      # document structure, file loading
+│   ├── markdown.ts   # markdown-it instance, class hooks, evidence detection
+│   ├── config.ts     # env schema
+│   └── const.ts      # filename + section-number regexes
+shared/
+└── types.ts      # BragDoc, Section, DocMeta
 templates/
 ├── sign_in.html  # oauth2-proxy sign-in page
 ├── error.html    # oauth2-proxy error page
@@ -196,4 +199,4 @@ brags/
 └── YYYY-MM.md    # One file per period
 ```
 
-**Start**: `npm start` → `tsx src/server.ts` → `http://localhost:3000`
+**Dev**: `npm run dev`. **Prod**: `npm run build && npm start` → `http://localhost:3000`

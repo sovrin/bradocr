@@ -271,12 +271,8 @@ body {
 }
 
 /* Block rhythm between whatever markdown produced. */
-.section > * + * {
+.section-body > * + * {
     margin-top: 16px;
-}
-
-.section > .section-header + * {
-    margin-top: 0;
 }
 
 .section p {

@@ -2,7 +2,7 @@ import type Token from 'markdown-it/lib/token.mjs';
 
 import MarkdownIt from 'markdown-it';
 
-import type { SectionType } from './types';
+import type { SectionType } from '#shared/types';
 
 /**
  * `html: false` keeps raw HTML in the source escaped rather than passed
