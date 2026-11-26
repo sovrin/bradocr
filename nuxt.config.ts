@@ -17,7 +17,9 @@ export default defineNuxtConfig({
     app: {
         head: {
             // data-ae-manual: importing aequitas.js (setTheme) must not run its DOM-scanning init.
-            htmlAttrs: { lang: 'en', 'data-ae-manual': '' },
+            // data-aurora: aequitas' page-wide light behind the frost, static.
+            // data-radius="soft": rounded corners instead of aequitas' square default.
+            htmlAttrs: { lang: 'en', 'data-ae-manual': '', 'data-aurora': '', 'data-radius': 'soft' },
             title: 'Brag Doc',
         },
     },

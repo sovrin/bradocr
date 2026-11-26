@@ -48,6 +48,28 @@ function findSections(raw: string): Heading[] {
     return headings;
 }
 
+const ENTITIES: Record<string, string> = {
+    '&amp;': '&',
+    '&lt;': '<',
+    '&gt;': '>',
+    '&quot;': '"',
+    '&#39;': "'",
+};
+
+/** The month's headline: the first sentence of its first entry (skipping empty sections), from the rendered HTML, without markup. */
+export function leadOf(sections: Section[]): string {
+    const html =
+        sections.find((s) => s.type === 'items' && s.content.includes('<li'))
+            ?.content ?? '';
+    const item = html.match(/<li[^>]*>([\s\S]*?)(?:<ul|<ol|<\/li>)/)?.[1] ?? '';
+    const text = item
+        .replace(/<[^>]+>/g, '')
+        .replace(/&(amp|lt|gt|quot|#39);/g, (e) => ENTITIES[e])
+        .replace(/\s+/g, ' ')
+        .trim();
+    return text.match(/^.+?[.!?](?=\s+[A-Z(]|$)/)?.[0] ?? text;
+}
+
 /** Parsed docs by path; an entry is reused until the file's mtime changes. */
 const cache = new Map<string, { mtimeMs: number; doc: BragDoc }>();
 
@@ -119,6 +141,7 @@ export function loadAllBrags(bragsDir: string): DocMeta[] {
                         sum + (section.content.match(/<li[ >]/g)?.length ?? 0),
                     0,
                 ),
+                lead: leadOf(doc.sections),
             });
         }
     }

@@ -1,124 +1,155 @@
 /* Unlayered, so it wins over aequitas' layers. */
 
-/* ── The bragdoc moment: a beat after load the accent warms up from neutral, once per visit.
-   aequitas registers both accent colours and derives ink, fills and aurora from them, so the whole
-   page crossfades together. Reduced motion cuts --ae-duration to 1ms, which skips it. */
-:root {
-    animation: reveal calc(var(--ae-duration) * var(--ae-phi) * var(--ae-phi) * var(--ae-phi)) var(--ae-ease)
-        var(--ae-duration-slow) backwards;
-}
-
-@keyframes reveal {
-    from {
-        --ae-accent-light: oklch(0.55 0.01 var(--ae-neutral-hue));
-        --ae-accent-dark: oklch(0.72 0.01 var(--ae-neutral-hue));
-    }
-}
-
 a.btn {
     text-decoration: none;
 }
 
-/* ── Page: an index column that stays put, and the month as a ledger beside it. */
-.brag-page {
-    display: grid;
-    grid-template-columns: 16rem minmax(0, 1fr);
-    min-block-size: 100dvh;
-}
-
-/* ── Index: who, which months (with how much happened in each), and the open month's sections. */
-.brag-index {
-    position: sticky;
-    inset-block-start: 0;
-    display: flex;
-    flex-direction: column;
-    gap: var(--ae-space-6);
-    block-size: 100dvh;
-    padding: var(--ae-space-6) var(--ae-space-5) var(--ae-space-5);
-    overflow-y: auto;
-    box-shadow: inset -1px 0 0 var(--ae-border);
-}
-
+/* ── Page: aequitas' .shell and nav.sidebar. The sidebar holds who, then one <details> per year. */
 .brag-id {
     display: flex;
     align-items: center;
     gap: var(--ae-space-3);
+    color: var(--ae-text);
+    text-decoration: none;
+
+    /* In the sidebar it is the link home, so it takes the sidebar's link row, a little taller. */
+    .sidebar > & {
+        padding-block: var(--ae-space-2);
+        font-size: var(--ae-text-base);
+    }
 }
 
 .brag-id-text {
     display: grid;
     min-inline-size: 0;
     line-height: var(--ae-leading-tight);
-
-    & strong {
-        font-weight: 600;
-        letter-spacing: -0.01em;
-    }
 }
 
-.brag-theme-top {
-    display: none;
+.brag-id strong {
+    font-weight: 600;
 }
 
 .brag-range {
-    margin-block-end: var(--ae-space-3);
-    padding-inline-start: var(--ae-space-3);
+    padding: var(--ae-space-5) var(--ae-space-3) 0;
 }
 
-/* The index sits in its own sticky column, so the toc itself doesn't stick. */
-.brag-months.toc {
-    position: static;
+/* Year row: year, a twelve-month sparkline (Jan to Dec, gaps where there is no doc), the year's total,
+   and aequitas' chevron (the summary's ::after) last. */
+.sidebar details > summary {
+    display: grid;
+    grid-template-columns: 2.75rem minmax(0, 1fr) 3.5ch auto;
+    gap: var(--ae-space-3);
+    padding-block-start: var(--ae-space-3);
+    font-variant-numeric: tabular-nums;
 
-    /* Label, bar, count in fixed columns, so every bar starts on the same baseline. */
-    & > ul > li > a {
-        display: grid;
-        grid-template-columns: 4.5rem minmax(0, 1fr) 2ch;
-        align-items: center;
-        gap: var(--ae-space-3);
-        padding-block: var(--ae-space-2);
-        font-variant-numeric: tabular-nums;
+    & > :nth-child(3) {
+        text-align: end;
+    }
 
-        & > :last-child {
-            text-align: end;
-        }
+    &:hover {
+        color: var(--ae-text);
     }
 }
 
-/* How busy the month was: a bar chart of items per month, the busiest one full length.
-   No track behind it, so it reads as an amount, not as progress towards a goal. */
+/* A year opens and closes in step with its chevron and sparkline instead of jumping. aequitas'
+   .accordion pattern; browsers without interpolate-size keep the instant toggle. aequitas makes these
+   details display: contents, so the content box is a flex item of the sidebar: no automatic minimum
+   (it would pin the height to the content) and no shrinking (the sidebar scrolls instead). */
+.sidebar details {
+    interpolate-size: allow-keywords;
+
+    &::details-content {
+        flex: none;
+        block-size: 0;
+        min-block-size: 0;
+        overflow: clip;
+        overflow-clip-margin: 4px;
+        transition:
+            block-size var(--ae-duration) var(--ae-ease),
+            content-visibility var(--ae-duration) allow-discrete;
+
+        @media (prefers-reduced-motion: reduce) {
+            transition: none;
+        }
+    }
+
+    &[open]::details-content {
+        block-size: auto;
+    }
+}
+
+.brag-spark {
+    display: grid;
+    grid-template-columns: repeat(12, 1fr);
+    align-items: end;
+    gap: 2px;
+    block-size: var(--ae-space-4);
+    box-shadow: inset 0 -1px 0 var(--ae-border);
+    transition: opacity var(--ae-duration) var(--ae-ease);
+
+    & > span {
+        block-size: calc(var(--share) * 100%);
+        background: currentColor;
+        opacity: 0.5;
+    }
+
+    /* Open, the month rows below say the same in more detail. */
+    [open] > summary > & {
+        opacity: 0;
+    }
+}
+
+/* Month row: label, bar, count in fixed columns, so every bar starts on the same line. */
+.sidebar .brag-month {
+    display: grid;
+    grid-template-columns: 2.5rem minmax(0, 1fr) 2ch;
+    gap: var(--ae-space-3);
+    font-variant-numeric: tabular-nums;
+
+    & > :last-child {
+        text-align: end;
+    }
+}
+
+/* How busy the month was: the busiest month of all runs full length. No track behind it, so it reads
+   as an amount, not as progress towards a goal. */
 .brag-bar {
     inline-size: calc(var(--share) * 100%);
     block-size: var(--ae-space-1);
     background: currentColor;
     opacity: 0.35;
 
-    [aria-current="page"] > & {
+    [aria-current='page'] > & {
         color: var(--ae-accent);
         opacity: 1;
     }
 }
 
-.brag-chapters {
-    margin-block: var(--ae-space-1) var(--ae-space-3);
-    padding-inline-start: var(--ae-space-4);
+.brag-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--ae-space-3);
+    padding-inline: var(--ae-space-3);
+}
 
-    & a {
-        padding-block: var(--ae-space-1);
-        font-size: var(--ae-text-s);
+.brag-phone {
+    display: none;
+}
+
+.brag-phone-top {
+    display: flex;
+    align-items: center;
+    gap: var(--ae-space-3);
+
+    & .segmented {
+        margin-inline-start: auto;
     }
 }
 
-.brag-index-foot {
-    display: flex;
-    flex-direction: column;
-    align-items: start;
-    gap: var(--ae-space-3);
-    margin-block-start: auto;
-}
-
-/* ── Month */
+/* ── Month: a header across the top, then aequitas' .with-aside: the ledger, and the sections rail
+   beside it from 64rem. */
 .brag {
-    container-type: inline-size;
     padding: var(--ae-space-7) var(--ae-space-5) var(--ae-space-8);
     outline: none;
 
@@ -131,26 +162,90 @@ a.btn {
     }
 }
 
-.brag-doc {
-    max-inline-size: 60rem;
+.brag-doc,
+.brag-overview {
+    max-inline-size: 76rem;
 }
 
-.brag-head {
-    margin-block-end: var(--ae-space-7);
+/* The month against its year, in place of a sentence: aequitas .stats, a little smaller than its default. */
+.brag-month-stats {
+    margin-block-start: var(--ae-space-6);
 
-    & h1 {
-        font-size: min(var(--ae-text-4xl), 11vw);
-        text-wrap: balance;
+    & .stat > b {
+        font-size: var(--ae-text-xl);
+    }
+
+    /* Four stacked stats would push the month below the fold on a phone: two by two instead. */
+    @media (width < 48rem) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
 
-.brag-head-meta {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--ae-space-3);
-    margin-block-start: var(--ae-space-3);
+.stat > b > small {
+    font-size: 0.5em;
     color: var(--ae-text-muted);
+}
+
+.brag-doc > .with-aside {
+    --aside: 12rem;
+    column-gap: var(--ae-space-7);
+}
+
+/* aequitas .page-header: the year as eyebrow, the month as title, the badge and older/newer at the end. */
+.brag-head {
+    margin-block-end: var(--ae-space-6);
+
+    & h1 {
+        font-size: min(var(--ae-text-4xl), 13vw);
+    }
+}
+
+.brag-rail a {
+    display: grid;
+    grid-template-columns: 2.5ch minmax(0, 1fr);
+    gap: var(--ae-space-2);
+
+    & .brag-number {
+        line-height: inherit;
+    }
+}
+
+/* Under 64rem .with-aside stacks the aside after the ledger; the sections are more use before it,
+   as one scrolling strip under the header. */
+@media (width < 64rem) {
+    .brag-doc > .with-aside > aside {
+        order: -1;
+    }
+
+    .brag-rail.toc {
+        position: static;
+
+        & ul {
+            display: flex;
+        }
+
+        & a {
+            display: block;
+            white-space: nowrap;
+            box-shadow:
+                inset 0 -1px 0 var(--ae-border),
+                var(--ae-focus, 0 0 #0000);
+
+            &[aria-current]:not([aria-current='false']) {
+                box-shadow:
+                    inset 0 -2px 0 var(--ae-accent),
+                    var(--ae-focus, 0 0 #0000);
+            }
+        }
+
+        & .brag-number {
+            margin-inline-end: var(--ae-space-1);
+        }
+    }
+}
+
+.brag-body {
+    container: body / inline-size;
 }
 
 .brag-section {
@@ -185,7 +280,7 @@ a.btn {
 }
 
 /* Wide enough for a ledger: each section's title stays in a label column while its entries scroll past. */
-@container (width >= 40rem) {
+@container body (width >= 40rem) {
     .brag-section {
         display: grid;
         grid-template-columns: 9rem minmax(0, 1fr);
@@ -224,7 +319,7 @@ a.btn {
         margin-block-start: var(--ae-space-3);
     }
 
-        & .brag-key {
+    & .brag-key {
         white-space: nowrap;
     }
 
@@ -242,45 +337,253 @@ a.btn {
     }
 }
 
-/* ── Pager: where you land after reading a month. Flat tints, because they are things you click. */
-.brag-pager {
+/* ── Overview: who and how long, the run at a glance, then every year with its months as bars. */
+.brag-overview .hero {
+    padding-block-start: var(--ae-space-6);
+
+    & > .eyebrow {
+        font-size: var(--ae-text-s);
+        letter-spacing: normal;
+        text-transform: none;
+    }
+
+    /* The headline is a sentence, so it gets a measure: balanced over two or three lines. */
+    & > h1 {
+        max-inline-size: 18ch;
+        font-size: min(var(--ae-text-4xl), 11vw);
+        line-height: 1.08;
+        letter-spacing: -0.025em;
+        text-wrap: balance;
+    }
+}
+
+/* The newest month in its own words: aequitas' large testimonial, then the way in. */
+.brag-latest {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
-    gap: var(--ae-space-3);
-    margin-block-start: var(--ae-space-8);
+    justify-items: start;
+    gap: var(--ae-space-5);
+    margin-block-end: var(--ae-space-8);
+    padding-block-start: var(--ae-space-6);
+    box-shadow: inset 0 1px 0 var(--ae-border);
 
-    & a {
+    & blockquote {
+        max-inline-size: 30em;
+        text-wrap: pretty;
+    }
+}
+
+.brag-bento {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-flow: dense;
+    gap: var(--ae-space-4);
+    margin-block-end: var(
+        --ae-space-9,
+        calc(var(--ae-space-8) * var(--ae-phi))
+    );
+
+    & > .card {
         display: grid;
-        gap: var(--ae-space-1);
-        padding: var(--ae-space-4) var(--ae-space-5);
-        color: var(--ae-text);
-        font-size: var(--ae-text-l);
-        text-decoration: none;
-        background: var(--ae-fill);
-        transition: background var(--ae-duration) var(--ae-ease);
+        align-content: space-between;
+        gap: var(--ae-space-5);
+        min-block-size: 9rem;
+    }
 
-        &:hover {
-            background: var(--ae-fill-hover);
+    & .stat > b {
+        font-size: var(--ae-text-3xl);
+    }
+
+    & .stat a {
+        color: var(--ae-accent-ink);
+    }
+
+    @media (width >= 64rem) {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+}
+
+.brag-bento-total,
+.brag-bento-peak {
+    grid-column: span 2;
+}
+
+@media (width >= 64rem) {
+    .brag-bento-total {
+        grid-row: span 2;
+    }
+}
+
+/* Every month since the first, oldest on the left, on the same scale as the sidebar's bars. */
+.brag-career {
+    display: flex;
+    align-items: end;
+    gap: 1px;
+    block-size: 7rem;
+    box-shadow: inset 0 -1px 0 var(--ae-border);
+
+    & > span {
+        flex: 1;
+        block-size: calc(var(--share) * 100%);
+        background: currentColor;
+        opacity: 0.3;
+    }
+
+    & > [data-peak] {
+        background: var(--ae-accent);
+        opacity: 1;
+    }
+}
+
+/* Year by year: the heading sticks in its own column while the years scroll past. */
+.brag-timeline {
+    display: grid;
+    gap: var(--ae-space-5);
+
+    & > h2 {
+        font-size: var(--ae-text-2xl);
+        letter-spacing: -0.02em;
+    }
+
+    @media (width >= 64rem) {
+        grid-template-columns: 12rem minmax(0, 1fr);
+        column-gap: var(--ae-space-7);
+
+        & > h2 {
+            position: sticky;
+            inset-block-start: var(--ae-space-6);
+            align-self: start;
         }
+    }
+}
 
-        &:active {
-            background: var(--ae-fill-active);
-        }
+/* aequitas .timeline, one event per year, without its markers and rail: the year column already
+   marks each event. The time column takes the year at a readable size. */
+.brag-timeline-list {
+    gap: var(--ae-space-6);
 
-        & .caption {
-            display: inline-flex;
-            align-items: center;
-            gap: var(--ae-space-1);
+    & > li {
+        padding-inline-start: 0;
+
+        &::before,
+        &::after {
+            content: none;
         }
     }
 
-    & [data-newer] {
-        grid-column: -2;
-        text-align: end;
+    & > li > time {
+        font-size: var(--ae-text-l);
+        color: var(--ae-text);
+        line-height: 1.2;
+    }
 
-        & .caption {
-            justify-self: end;
+    & > li > div {
+        display: grid;
+        gap: var(--ae-space-2);
+    }
+}
+
+/* A year's busiest month in its own words: two lines at most, brightening on hover. */
+.brag-quote {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    max-inline-size: 60ch;
+    color: var(--ae-text-muted);
+    text-decoration: none;
+    text-wrap: pretty;
+    transition: color var(--ae-duration) var(--ae-ease);
+
+    &:hover {
+        color: var(--ae-text);
+    }
+}
+
+/* Under each year, its twelve months as small accent bars: Jan to Dec, each a link to its month. */
+.brag-timeline-bars {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1.5rem));
+    gap: var(--ae-space-1);
+    margin-block-start: var(--ae-space-2);
+
+    & > * {
+        display: grid;
+        grid-template-rows: 2.5rem auto;
+        align-items: end;
+        gap: var(--ae-space-1);
+        font-size: var(--ae-text-xs);
+        text-align: center;
+        color: var(--ae-text-muted);
+        text-decoration: none;
+    }
+
+    & i {
+        block-size: calc(var(--share, 0) * 100%);
+        min-block-size: 2px;
+        background: currentColor;
+        opacity: 0.35;
+    }
+
+    & > span {
+        opacity: 0.4;
+
+        & i {
+            background: var(--ae-border-strong);
         }
+    }
+
+    & > a {
+        transition: color var(--ae-duration-fast) var(--ae-ease);
+    }
+
+    & > a:hover {
+        color: var(--ae-text);
+    }
+
+    & > [data-peak] i {
+        background: var(--ae-accent);
+        opacity: 1;
+    }
+}
+
+.brag-footer {
+    margin-block-start: var(--ae-space-8);
+}
+
+/* ── Pager: two aequitas cards, older then newer, each previewing its month by its lead. The month
+   link stretches over the whole card, so the card is the target. */
+.brag-pager {
+    --min: 14rem;
+    margin-block-start: var(--ae-space-8);
+
+    & .card {
+        position: relative;
+        align-content: start;
+    }
+
+    & a {
+        font-size: var(--ae-text-l);
+        color: var(--ae-text);
+        text-decoration: none;
+
+        &::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+        }
+    }
+
+    & .text-muted {
+        display: -webkit-box;
+        overflow: hidden;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 3;
+        line-clamp: 3;
+    }
+
+    & [data-rel='next'] {
+        text-align: end;
     }
 }
 
@@ -294,19 +597,6 @@ a.btn {
 }
 
 /* ── Motion. aequitas' own curve and durations; reduced motion shortens them to 1ms on its own. */
-
-/* On load the bars grow from zero, in step with the accent reveal: they are amounts, so they start at none. */
-.brag-bar {
-    transform-origin: left;
-    animation: brag-grow calc(var(--ae-duration) * var(--ae-phi) * var(--ae-phi)) var(--ae-ease)
-        calc(var(--ae-duration-slow) + var(--i) * 40ms) backwards;
-}
-
-@keyframes brag-grow {
-    from {
-        scale: 0 1;
-    }
-}
 
 /* Fast loads never flash a skeleton: it only fades in once a month takes longer than a beat. */
 .brag-loading {
@@ -332,7 +622,7 @@ a.btn {
         }
     }
 
-    & .brag-chapters a {
+    & .brag-rail a {
         transition:
             color var(--ae-duration) var(--ae-ease),
             opacity var(--ae-duration) var(--ae-ease) calc(var(--i) * 30ms),
@@ -345,60 +635,67 @@ a.btn {
     }
 }
 
-/* Reduced motion keeps the fade, which tells you the month changed, and drops the movement. */
+/* Reduced motion keeps the fade, which tells you the month changed, and drops the movement and the stagger. */
 @media (prefers-reduced-motion: reduce) {
     .brag-page[data-motion] .brag-doc {
         transition: opacity 150ms ease;
     }
+
+    .brag-page[data-motion] .brag-rail a {
+        transition:
+            color var(--ae-duration) var(--ae-ease),
+            opacity 150ms ease;
+    }
 }
 
-/* ── Phone: the index becomes a header. Name and theme share a row; the months scroll sideways below. */
+/* ── Phone: the sidebar would line up every month in one row, so it steps aside for a header: name and
+   theme on one row, then the years and the open year's months as two aequitas .scroll-x strips. */
 @media (width < 48rem) {
-    .brag-page {
-        grid-template-columns: minmax(0, 1fr);
-    }
-
-    .brag-index {
-        position: static;
-        block-size: auto;
-        gap: var(--ae-space-4);
-        padding: var(--ae-space-4) var(--ae-space-4) 0;
-        overflow: visible;
-        box-shadow: inset 0 -1px 0 var(--ae-border);
-    }
-
-    .brag-theme-top {
-        display: inline-flex;
-        margin-inline-start: auto;
-    }
-
-    .brag-id-text .text-muted,
-    .brag-range,
-    .brag-chapters,
-    .brag-bar,
-    .brag-index-foot {
+    .shell > .sidebar {
         display: none;
     }
 
-    /* aequitas sizes a toc to its content; the strip must take the column's width and scroll inside it. */
-    .brag-months.toc {
-        align-self: stretch;
-    }
+    .brag-phone {
+        display: grid;
+        gap: var(--ae-space-3);
+        padding: var(--ae-space-4) var(--ae-space-4) 0;
+        box-shadow: inset 0 -1px 0 var(--ae-border);
 
-    /* Positioned, so the visually hidden labels stay clipped inside the strip instead of widening the page. */
-    .brag-months.toc > ul {
-        position: relative;
-        display: flex;
-        overflow-x: auto;
-        scrollbar-width: none;
+        & .segmented {
+            margin-inline-start: auto;
+        }
 
-        & > li > a {
+        & nav {
+            display: grid;
+            gap: var(--ae-space-1);
+            font-size: var(--ae-text-s);
+            font-variant-numeric: tabular-nums;
+        }
+
+        & .scroll-x {
             display: flex;
+        }
+
+        & .scroll-x a {
+            padding: var(--ae-space-2) var(--ae-space-3);
             white-space: nowrap;
+            color: var(--ae-text-muted);
+            text-decoration: none;
+        }
+
+        /* Years are a choice you make, so the open one gets a flat tint; the month gets the accent edge. */
+        & .scroll-x:first-child [aria-current] {
+            color: var(--ae-text);
+            font-weight: 560;
+            background: var(--ae-fill);
+        }
+
+        & .scroll-x:last-child a {
             padding-block: var(--ae-space-3);
             box-shadow: inset 0 -2px 0 transparent;
 
-            &[aria-current="page"] {
+            &[aria-current='page'] {
+                color: var(--ae-text);
                 box-shadow: inset 0 -2px 0 var(--ae-accent);
             }
         }
