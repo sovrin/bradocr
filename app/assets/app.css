@@ -12,8 +12,11 @@ a.btn {
     color: var(--ae-text);
     text-decoration: none;
 
-    /* In the sidebar it is the link home, so it takes the sidebar's link row, a little taller. */
+    /* In the sidebar it is the link home, so it takes the sidebar's link row, a little taller. aequitas'
+       link minimum lets the overflowing sidebar shrink a row to one line, which cuts the avatar: this
+       row keeps its full height. */
     .sidebar > & {
+        flex: none;
         padding-block: var(--ae-space-2);
         font-size: var(--ae-text-base);
     }
@@ -34,20 +37,17 @@ a.btn {
 }
 
 /* Year row: year, a twelve-month sparkline (Jan to Dec, gaps where there is no doc), the year's total,
-   and aequitas' chevron (the summary's ::after) last. */
+   and aequitas' chevron (the summary's ::after) last. In full ink, as the heading its months hang from. */
 .sidebar details > summary {
     display: grid;
     grid-template-columns: 2.75rem minmax(0, 1fr) 3.5ch auto;
     gap: var(--ae-space-3);
     padding-block-start: var(--ae-space-3);
     font-variant-numeric: tabular-nums;
+    color: var(--ae-text);
 
     & > :nth-child(3) {
         text-align: end;
-    }
-
-    &:hover {
-        color: var(--ae-text);
     }
 }
 
@@ -58,10 +58,14 @@ a.btn {
 .sidebar details {
     interpolate-size: allow-keywords;
 
+    /* The months hang under their year on a hairline, starting where the year's text does, so the
+       current month's accent edge lands on that line. */
     &::details-content {
         flex: none;
         block-size: 0;
         min-block-size: 0;
+        margin-inline-start: var(--ae-space-3);
+        box-shadow: inset 1px 0 0 var(--ae-border);
         overflow: clip;
         overflow-clip-margin: 4px;
         transition:
