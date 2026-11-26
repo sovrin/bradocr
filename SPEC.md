@@ -137,8 +137,10 @@ Environment (`server/utils/config.ts`, validated with zod; `.env` is loaded in d
 nuxt.config.ts    # aequitas stylesheets + @aequitas alias, head
 app/
 ├── app.vue             # server-rendered theme, NuxtPage
-├── pages/[[slug]].vue  # the whole UI — routing, render, formatting
+├── pages/[[slug]].vue  # routing, data, arrow keys, head; renders the components below
+├── components/brag/    # Sidebar, PhoneHeader, Identity, Month (with scroll-spy), Overview
 ├── components/ae/      # Segmented, ThemeSwitch (aequitas controls as Vue components)
+├── utils/brags.ts      # period formatting, year grouping, range label (auto-imported)
 ├── composables/theme.ts  # theme mode from the ae-theme cookie
 ├── assets/app.css      # bragdoc's overrides on top of aequitas
 server/
