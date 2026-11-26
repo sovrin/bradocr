@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 
-import type { BragDoc, DocMeta, Section } from './types';
+import type { BragDoc, DocMeta, Section } from '#shared/types';
 
 import { env } from './config';
 import { BRAG_FILENAME_REGEX, SECTION_NUMBER_REGEX } from './const';
@@ -48,9 +48,41 @@ function findSections(raw: string): Heading[] {
     return headings;
 }
 
+const ENTITIES: Record<string, string> = {
+    '&amp;': '&',
+    '&lt;': '<',
+    '&gt;': '>',
+    '&quot;': '"',
+    '&#39;': "'",
+};
+
+/** The month's headline: the first sentence of its first entry (skipping empty sections), from the rendered HTML, without markup. */
+export function leadOf(sections: Section[]): string {
+    const html =
+        sections.find((s) => s.type === 'items' && s.content.includes('<li'))
+            ?.content ?? '';
+    const item = html.match(/<li[^>]*>([\s\S]*?)(?:<ul|<ol|<\/li>)/)?.[1] ?? '';
+    const text = item
+        .replace(/<[^>]+>/g, '')
+        .replace(/&(amp|lt|gt|quot|#39);/g, (e) => ENTITIES[e])
+        .replace(/\s+/g, ' ')
+        .trim();
+    return text.match(/^.+?[.!?](?=\s+[A-Z(]|$)/)?.[0] ?? text;
+}
+
+/** Parsed docs by path; an entry is reused until the file's mtime changes. */
+const cache = new Map<string, { mtimeMs: number; doc: BragDoc }>();
+
 export function parseBragDoc(filepath: string): BragDoc | null {
-    if (!fs.existsSync(filepath)) {
+    const stat = fs.statSync(filepath, { throwIfNoEntry: false });
+    if (!stat) {
+        cache.delete(filepath);
         return null;
+    }
+
+    const cached = cache.get(filepath);
+    if (cached?.mtimeMs === stat.mtimeMs) {
+        return cached.doc;
     }
 
     const raw = fs.readFileSync(filepath, 'utf-8');
@@ -73,7 +105,7 @@ export function parseBragDoc(filepath: string): BragDoc | null {
         };
     });
 
-    return {
+    const doc = {
         filename: path.basename(filepath),
         title: `Brag Doc — ${name}`,
         name,
@@ -81,6 +113,9 @@ export function parseBragDoc(filepath: string): BragDoc | null {
         period: periodMatch?.[1].trim() ?? '',
         sections,
     };
+    cache.set(filepath, { mtimeMs: stat.mtimeMs, doc });
+
+    return doc;
 }
 
 export function loadAllBrags(bragsDir: string): DocMeta[] {
@@ -106,6 +141,7 @@ export function loadAllBrags(bragsDir: string): DocMeta[] {
                         sum + (section.content.match(/<li[ >]/g)?.length ?? 0),
                     0,
                 ),
+                lead: leadOf(doc.sections),
             });
         }
     }

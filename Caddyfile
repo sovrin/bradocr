@@ -1,0 +1,22 @@
+{$OAUTH2_PROXY_WHITELIST_DOMAIN} {
+	handle /oauth2/* {
+		reverse_proxy auth:4180 {
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-Uri {uri}
+		}
+	}
+
+	handle {
+		forward_auth auth:4180 {
+			uri /oauth2/auth
+			header_up X-Real-IP {remote_host}
+
+			@unauthorized status 401
+			handle_response @unauthorized {
+				redir * /oauth2/sign_in?rd={scheme}://{host}{uri}
+			}
+		}
+
+		reverse_proxy brag:3000
+	}
+}

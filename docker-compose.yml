@@ -1,16 +1,19 @@
 services:
     brag:
-        build: .
+        build:
+            context: .
+            additional_contexts:
+                aequitas: ../aequitas/dist
         volumes:
             - ./brags:/app/brags
+        environment:
+            - AUTHOR_NAME=${AUTHOR_NAME}
+            - AVATAR_URL=${AVATAR_URL:-}
+            - ACCENT_HUE=${ACCENT_HUE:-75}
         restart: unless-stopped
-        ports:
-            - '3000:3000'
 
     auth:
         image: quay.io/oauth2-proxy/oauth2-proxy:latest
-        ports:
-            - '4180:4180'
         volumes:
             - ./templates:/templates:ro
         env_file: .env
@@ -29,3 +32,24 @@ services:
         depends_on:
             - brag
         restart: unless-stopped
+
+    caddy:
+        image: caddy:2
+        ports:
+            - '80:80'
+            - '443:443'
+            - '443:443/udp'
+        volumes:
+            - ./Caddyfile:/etc/caddy/Caddyfile:ro
+            - caddy_data:/data
+            - caddy_config:/config
+        environment:
+            - OAUTH2_PROXY_WHITELIST_DOMAIN=${OAUTH2_PROXY_WHITELIST_DOMAIN}
+        depends_on:
+            - brag
+            - auth
+        restart: unless-stopped
+
+volumes:
+    caddy_data:
+    caddy_config:

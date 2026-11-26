@@ -3,20 +3,22 @@
     "version": "1.0.0",
     "type": "module",
     "scripts": {
-        "start": "tsx src/server.ts",
-        "dev": "tsx watch src/server.ts"
+        "dev": "nuxt dev",
+        "build": "nuxt build",
+        "start": "node --env-file-if-exists=.env .output/server/index.mjs",
+        "postinstall": "nuxt prepare"
     },
     "dependencies": {
-        "express": "^5.2.1",
-        "markdown-it": "^15.0.0",
-        "zod": "^4.4.3"
+        "markdown-it": "^15.0.3",
+        "nuxt": "^4.6.4",
+        "vue": "^3.5.45",
+        "vue-router": "^5.5.0",
+        "zod": "^4.6.7"
     },
     "devDependencies": {
-        "@types/express": "^5.0.6",
-        "@types/node": "^25.6.0",
-        "oxfmt": "^0.61",
-        "oxlint": "^1.76",
-        "tsx": "^4.23.5",
+        "@types/node": "^26.6.6",
+        "oxfmt": "^0.78",
+        "oxlint": "^1.93",
         "typescript": "^6.0.3"
     }
 }

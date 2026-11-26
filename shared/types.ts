@@ -23,4 +23,6 @@ export type DocMeta = {
     period: string;
     sectionCount: number;
     itemCount: number;
+    /** First sentence of the first entry of the first list section, as plain text. */
+    lead: string;
 };

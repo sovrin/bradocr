@@ -3,132 +3,232 @@
     <head>
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <meta name="color-scheme" content="dark" />
-        <title>Sign In</title>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-        <link
-            href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap"
-            rel="stylesheet"
-        />
+        <meta name="robots" content="noindex" />
+        <title>Sign in — Brag doc</title>
+        <script>
+            // The app remembers a light or dark choice in this cookie; keep it here too.
+            (function () {
+                var m = document.cookie.match(/(?:^|; )ae-theme=(light|dark)/);
+                if (m) document.documentElement.setAttribute('data-theme', m[1]);
+            })();
+        </script>
         <style>
-            *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+            /* A small inline subset of aequitas (../aequitas), the app's design language: oauth2-proxy
+               serves this page before sign-in, so it cannot load the app's stylesheet. Values are
+               aequitas' own; --ae-hue mirrors ACCENT_HUE in .env (default 75), keep them in step. */
+
+            @property --ae-accent-light {
+                syntax: '<color>';
+                inherits: true;
+                initial-value: oklch(0.55 0.2 75);
+            }
+
+            @property --ae-accent-dark {
+                syntax: '<color>';
+                inherits: true;
+                initial-value: oklch(0.72 0.15 75);
+            }
 
             :root {
-              --accent: oklch(75% 0.16 75);
-              --neutral: #5f5c54;
-              --theme: var(--neutral);
-              --bg: #0b0b0a;
-              --text: #e8e6e1;
-              --text-strong: #f3f1ec;
-              --text-muted: #9c9a93;
-              --text-faint: #6f6c64;
-              --border: rgba(255, 255, 255, 0.08);
-              --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
-              --font-sans: 'IBM Plex Sans', system-ui, sans-serif;
+                color-scheme: light dark;
+                --ae-phi: 1.618034;
+                --ae-hue: 75;
+                --ae-neutral-hue: 75;
+
+                --ae-space-1: 4px;
+                --ae-space-2: 6px;
+                --ae-space-3: 10px;
+                --ae-space-4: 16px;
+                --ae-space-5: 26px;
+                --ae-space-6: 42px;
+
+                --ae-font-sans: ui-sans-serif, -apple-system, 'SF Pro Text', system-ui, 'Geist Variable', 'Segoe UI', sans-serif;
+                --ae-text-base: clamp(0.95rem, 0.92rem + 0.15vw, 1.0625rem);
+                --ae-text-xs: max(11px, calc(var(--ae-text-base) / var(--ae-phi)));
+                --ae-text-s: calc(var(--ae-text-base) / pow(var(--ae-phi), 0.5));
+                --ae-text-2xl: calc(var(--ae-text-base) * pow(var(--ae-phi), 1.5));
+
+                --ae-bg: light-dark(oklch(0.975 0.003 var(--ae-neutral-hue)), oklch(0.14 0.008 var(--ae-neutral-hue)));
+                --ae-surface: light-dark(oklch(1 0 0), oklch(0.26 0.01 var(--ae-neutral-hue)));
+                --ae-text: light-dark(oklch(0.21 0.02 var(--ae-neutral-hue)), oklch(0.96 0.005 var(--ae-neutral-hue)));
+                --ae-text-muted: light-dark(oklch(0.48 0.02 var(--ae-neutral-hue)), oklch(0.72 0.015 var(--ae-neutral-hue)));
+                --ae-border: light-dark(oklch(0.2 0.02 var(--ae-neutral-hue) / 0.08), oklch(1 0 0 / 0.08));
+                --ae-highlight: light-dark(oklch(1 0 0 / 0.9), oklch(1 0 0 / 0.08));
+                --ae-shadow-ink: oklch(0.15 0.02 var(--ae-neutral-hue));
+
+                --ae-accent-light: oklch(0.55 0.2 var(--ae-hue));
+                --ae-accent-dark: oklch(0.72 0.15 var(--ae-hue));
+                --ae-accent: light-dark(var(--ae-accent-light), var(--ae-accent-dark));
+                --ae-accent-contrast: light-dark(oklch(0.99 0 0), oklch(0.18 0.04 var(--ae-hue)));
+
+                --ae-tint-hover: calc(7% * var(--ae-phi));
+                --ae-tint-press: calc(7% * pow(var(--ae-phi), 2));
+                --ae-fill: color-mix(in oklch, var(--ae-text) 7%, transparent);
+
+                --ae-frost-bg: var(--ae-surface);
+                --ae-shadow-l:
+                    0 2px 4px light-dark(color-mix(in oklch, var(--ae-shadow-ink) 4%, transparent), color-mix(in oklch, var(--ae-shadow-ink) 30%, transparent)),
+                    0 var(--ae-space-3) var(--ae-space-5) -4px light-dark(color-mix(in oklch, var(--ae-shadow-ink) 8%, transparent), color-mix(in oklch, var(--ae-shadow-ink) 45%, transparent)),
+                    0 var(--ae-space-6) 110px -12px light-dark(color-mix(in oklch, var(--ae-shadow-ink) 14%, transparent), color-mix(in oklch, var(--ae-shadow-ink) 60%, transparent));
+                --ae-ring: 0 0 0 2px var(--ae-bg), 0 0 0 4px var(--ae-accent);
+
+                --ae-duration: 0.22s;
+                --ae-ease: cubic-bezier(0.2, 0, 0, 1);
             }
 
-            body.themed { --theme: var(--accent); }
+            :root[data-theme='light'] {
+                color-scheme: light;
+            }
+
+            :root[data-theme='dark'] {
+                color-scheme: dark;
+            }
+
+            @supports (backdrop-filter: blur(1px)) {
+                :root {
+                    --ae-frost-bg: light-dark(color-mix(in oklch, var(--ae-surface) 66%, transparent), color-mix(in oklch, var(--ae-surface) 72%, transparent));
+                }
+            }
+
+            @media (prefers-reduced-transparency: reduce) {
+                :root {
+                    --ae-frost-bg: var(--ae-surface);
+                }
+            }
+
+            /* The app's one moment: a beat after load the accent warms up from neutral. */
+            @media (prefers-reduced-motion: no-preference) {
+                :root {
+                    animation: reveal calc(var(--ae-duration) * pow(var(--ae-phi), 3)) var(--ae-ease) calc(var(--ae-duration) * var(--ae-phi)) backwards;
+                }
+            }
+
+            @keyframes reveal {
+                from {
+                    --ae-accent-light: oklch(0.55 0.01 var(--ae-neutral-hue));
+                    --ae-accent-dark: oklch(0.72 0.01 var(--ae-neutral-hue));
+                }
+            }
+
+            *,
+            *::before,
+            *::after {
+                box-sizing: border-box;
+                margin: 0;
+            }
 
             body {
-              font-family: var(--font-sans);
-              background: var(--bg);
-              color: var(--text);
-              min-height: 100vh;
-              -webkit-font-smoothing: antialiased;
-              display: flex;
-              align-items: center;
-              justify-content: center;
-              padding: 40px 24px;
+                display: grid;
+                place-items: center;
+                min-block-size: 100dvh;
+                padding: var(--ae-space-5);
+                font: var(--ae-text-base) / var(--ae-phi) var(--ae-font-sans);
+                font-feature-settings: 'calt', 'ss01', 'cv11';
+                color: var(--ae-text);
+                background: var(--ae-bg);
+                -webkit-font-smoothing: antialiased;
             }
 
-            ::selection { background: #3a2f1a; color: #fff; }
-
-            .card { width: 100%; max-width: 380px; }
-
-            .eyebrow {
-              font-family: var(--font-mono);
-              font-size: 11px;
-              letter-spacing: 0.12em;
-              text-transform: uppercase;
-              color: var(--theme);
-              transition: color 900ms ease;
-              margin-bottom: 12px;
+            /* Aurora: the colour field the glass card frosts over. */
+            body::before {
+                content: '';
+                position: fixed;
+                inset: 0;
+                z-index: -1;
+                pointer-events: none;
+                background:
+                    radial-gradient(46% 40% at 14% 6%, light-dark(oklch(0.88 0.09 var(--ae-hue) / 0.7), oklch(0.42 0.09 var(--ae-hue) / 0.7)), transparent),
+                    radial-gradient(40% 44% at 90% 12%, light-dark(oklch(0.9 0.07 calc(var(--ae-hue) + 55) / 0.55), oklch(0.4 0.07 calc(var(--ae-hue) + 55) / 0.5)), transparent),
+                    radial-gradient(50% 40% at 72% 96%, light-dark(oklch(0.9 0.07 calc(var(--ae-hue) - 60) / 0.5), oklch(0.38 0.07 calc(var(--ae-hue) - 60) / 0.5)), transparent);
             }
 
-            .title {
-              font-family: var(--font-mono);
-              font-size: 22px;
-              font-weight: 600;
-              color: var(--text-strong);
-              letter-spacing: -0.01em;
+            ::selection {
+                background: color-mix(in oklch, var(--ae-accent) 30%, transparent);
             }
 
-            .tagline {
-              font-size: 14px;
-              color: var(--text-muted);
-              margin-top: 8px;
-              padding-bottom: 28px;
-              margin-bottom: 28px;
-              border-bottom: 1px solid var(--border);
+            :focus-visible {
+                outline: 2px solid transparent;
+                outline-offset: 2px;
+                box-shadow: var(--ae-ring);
             }
 
-            {{if .SignInMessage}}
+            .card {
+                display: grid;
+                gap: var(--ae-space-5);
+                inline-size: 100%;
+                max-inline-size: 24rem;
+                padding: var(--ae-space-6);
+                background: var(--ae-frost-bg);
+                box-shadow: var(--ae-shadow-l), inset 0 1px 0 var(--ae-highlight);
+                backdrop-filter: blur(calc(1rem * var(--ae-phi))) saturate(1.8);
+            }
+
+            h1 {
+                font-size: var(--ae-text-2xl);
+                font-weight: 480;
+                line-height: 1.128;
+                letter-spacing: -0.03em;
+            }
+
+            .lead {
+                margin-block-start: var(--ae-space-3);
+                color: var(--ae-text-muted);
+                text-wrap: pretty;
+            }
+
             .message {
-              font-size: 13px;
-              color: var(--text-muted);
-              background: rgba(255, 255, 255, 0.05);
-              border: 1px solid var(--border);
-              border-radius: 6px;
-              padding: 10px 14px;
-              margin-bottom: 20px;
-            }
-            {{end}}
-
-            .sign-in-btn {
-              display: flex;
-              align-items: center;
-              justify-content: center;
-              gap: 8px;
-              width: 100%;
-              font-family: var(--font-mono);
-              font-size: 13.5px;
-              font-weight: 500;
-              color: var(--text-strong);
-              background: rgba(255, 255, 255, 0.05);
-              border: 1px solid var(--border);
-              border-radius: 6px;
-              padding: 12px 20px;
-              cursor: pointer;
-              transition: background 0.15s ease, border-color 0.15s ease;
+                padding: var(--ae-space-3) var(--ae-space-4);
+                font-size: var(--ae-text-s);
+                background: var(--ae-fill);
             }
 
-            .sign-in-btn:hover {
-              background: rgba(255, 255, 255, 0.08);
-              border-color: rgba(255, 255, 255, 0.16);
-            }
+            /* aequitas' primary button: the accent fill, stepping down the tint ladder on hover and press. */
+            .btn {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                gap: var(--ae-space-3);
+                inline-size: 100%;
+                min-block-size: 24px;
+                padding: var(--ae-space-3) var(--ae-space-4);
+                font: 500 var(--ae-text-base) / 1 var(--ae-font-sans);
+                color: var(--ae-accent-contrast);
+                background: var(--ae-accent);
+                border: 0;
+                cursor: pointer;
+                transition: background var(--ae-duration) var(--ae-ease);
 
-            .sign-in-btn::before {
-              content: '\203a';
-              color: var(--theme);
-              transition: color 900ms ease;
+                &:hover {
+                    background: color-mix(in oklab, var(--ae-accent), var(--ae-text) var(--ae-tint-hover));
+                }
+
+                &:active {
+                    background: color-mix(in oklab, var(--ae-accent), var(--ae-text) var(--ae-tint-press));
+                }
+
+                & svg {
+                    inline-size: 1em;
+                    block-size: 1em;
+                }
             }
 
             .footer {
-              margin-top: 24px;
-              font-family: var(--font-mono);
-              font-size: 11px;
-              color: var(--text-faint);
-              letter-spacing: 0.1em;
-              text-align: center;
+                font-size: var(--ae-text-xs);
+                color: var(--ae-text-muted);
+                text-align: center;
+
+                & a {
+                    color: inherit;
+                }
             }
         </style>
     </head>
     <body>
-        <div class="card">
-            <p class="eyebrow">Brag Doc</p>
-            <h1 class="title">Sign in</h1>
-            <p class="tagline">Authentication required to continue.</p>
+        <main class="card">
+            <div>
+                <h1>Brag doc</h1>
+                <p class="lead">This brag doc is private. Sign in with your {{.ProviderName}} account to read it.</p>
+            </div>
 
             {{if .SignInMessage}}
             <p class="message">{{.SignInMessage}}</p>
@@ -136,17 +236,17 @@
 
             <form method="get" action="{{.ProxyPrefix}}/start">
                 <input type="hidden" name="rd" value="{{.Redirect}}" />
-                <button class="sign-in-btn" type="submit">Continue</button>
+                <button class="btn" type="submit">
+                    Continue with {{.ProviderName}}
+                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" aria-hidden="true">
+                        <path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5" />
+                    </svg>
+                </button>
             </form>
 
             {{if .Footer}}
             <p class="footer">{{.Footer}}</p>
             {{end}}
-        </div>
-        <script>
-            setTimeout(function () {
-                document.body.classList.add('themed');
-            }, 250);
-        </script>
+        </main>
     </body>
 </html>

@@ -2,7 +2,7 @@ import type Token from 'markdown-it/lib/token.mjs';
 
 import MarkdownIt from 'markdown-it';
 
-import type { SectionType } from './types';
+import type { SectionType } from '#shared/types';
 
 /**
  * `html: false` keeps raw HTML in the source escaped rather than passed
@@ -35,13 +35,18 @@ function classify(rule: string, className: string): void {
     };
 }
 
-classify('bullet_list_open', 'brag-list');
-classify('ordered_list_open', 'brag-ol');
-classify('code_inline', 'brag-code');
-classify('blockquote_open', 'brag-quote');
-classify('table_open', 'brag-table');
-classify('hr', 'brag-rule');
-classify('image', 'brag-image');
+// aequitas styles bare elements; only tables need its component class.
+classify('table_open', 'table');
+
+// Ticket keys such as SHAR-195 never break at their hyphen; the match is [A-Z0-9-] only, so the
+// already escaped text stays safe.
+const renderText = md.renderer.rules.text!;
+
+md.renderer.rules.text = (tokens, idx, options, env, self) =>
+    renderText(tokens, idx, options, env, self).replace(
+        /\b[A-Z][A-Z0-9]+-\d+\b/g,
+        '<span class="brag-key">$&</span>',
+    );
 
 const renderLinkOpen =
     md.renderer.rules.link_open ??
@@ -50,7 +55,6 @@ const renderLinkOpen =
 
 md.renderer.rules.link_open = (tokens, idx, options, env, self) => {
     const token = tokens[idx];
-    addClass(token, 'brag-link');
 
     if (/^https?:\/\//i.test(token.attrGet('href') ?? '')) {
         token.attrSet('target', '_blank');
@@ -128,11 +132,11 @@ function renderLinkColumn(links: EvidenceLink[]): string {
     const anchors = links
         .map(
             (link) =>
-                `<a class="evidence-link" href="${escapeAttr(link.href)}" target="_blank" rel="noopener noreferrer"><span class="evidence-arrow" aria-hidden="true">→</span>${link.label}</a>`,
+                `<a href="${escapeAttr(link.href)}" target="_blank" rel="noopener noreferrer"><i class="icon" data-icon="link" aria-hidden="true"></i><span>${link.label}</span></a>`,
         )
         .join('\n');
 
-    return `<div class="evidence">\n${anchors}\n</div>`;
+    return `<div class="list">\n${anchors}\n</div>`;
 }
 
 export function renderSection(source: string): {
